@@ -123,6 +123,18 @@ export class SalesmanSyncDownController {
     );
   }
 
+  @Get('retailer-visit-history')
+  @RequirePermissions('SALESMAN_SYNC_DOWN')
+  listRetailerVisitHistory(
+    @TenantConnection() tenantDb: DataSource,
+    @Req() req: Request,
+  ) {
+    return this.syncDownService.listRetailerVisitHistory(
+      tenantDb,
+      req.user as { userId: string },
+    );
+  }
+
   @Get('retailer-categories')
   @RequirePermissions('SALESMAN_SYNC_DOWN')
   listRetailerCategories(@TenantConnection() tenantDb: DataSource) {

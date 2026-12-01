@@ -7,6 +7,7 @@ import {
   RetailerCategory,
   RetailerChannel,
   RetailerLedger,
+  RetailerVisit,
   Status,
 } from 'src/tenant-db/entities/retailer.entity';
 import { Route } from 'src/tenant-db/entities/route.entity';
@@ -365,6 +366,42 @@ export class SalesmanSyncDownService {
 
     return {
       result: returns,
+      meta: {
+        fromDate: fromDate.toISOString(),
+        toDate: toDate.toISOString(),
+        days: ORDER_HISTORY_DAYS,
+      },
+    };
+  }
+
+  async listRetailerVisitHistory(
+    tenantDb: DataSource,
+    user: { userId: string },
+  ) {
+    const toDate = new Date();
+    const fromDate = new Date(toDate);
+    fromDate.setDate(fromDate.getDate() - ORDER_HISTORY_DAYS);
+    fromDate.setHours(0, 0, 0, 0);
+
+    const visits = await tenantDb
+      .getRepository(RetailerVisit)
+      .createQueryBuilder('visit')
+      .leftJoinAndSelect('visit.retailer', 'retailer')
+      .leftJoinAndSelect('retailer.route', 'retailerRoute')
+      .leftJoinAndSelect('retailer.retailerCategory', 'retailerCategory')
+      .leftJoinAndSelect('retailer.retailerChannel', 'retailerChannel')
+      .leftJoinAndSelect('visit.route', 'route')
+      .leftJoinAndSelect('route.area', 'routeArea')
+      .leftJoinAndSelect('route.distributor', 'routeDistributor')
+      .leftJoinAndSelect('visit.user', 'user')
+      .where('visit.userId = :userId', { userId: user.userId })
+      .andWhere('visit.createdAt >= :fromDate', { fromDate })
+      .andWhere('visit.createdAt <= :toDate', { toDate })
+      .orderBy('visit.createdAt', 'DESC')
+      .getMany();
+
+    return {
+      result: visits,
       meta: {
         fromDate: fromDate.toISOString(),
         toDate: toDate.toISOString(),
