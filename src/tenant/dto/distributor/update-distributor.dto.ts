@@ -41,6 +41,10 @@ export class UpdateDistributorDto {
 
   @IsOptional()
   @IsUUID()
+  companyId?: string;
+
+  @IsOptional()
+  @IsUUID()
   areaId?: string;
 
   @IsOptional()

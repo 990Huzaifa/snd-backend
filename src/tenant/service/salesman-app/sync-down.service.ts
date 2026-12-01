@@ -57,6 +57,7 @@ const RETAILER_RELATIONS = [
   'route.area',
   'route.area.region',
   'route.distributor',
+  'route.distributor.company',
   'route.distributor.area',
   'route.distributor.area.region',
 ] as const;
@@ -227,7 +228,7 @@ export class SalesmanSyncDownService {
 
     const pjpRoutes = await tenantDb.getRepository(PJPRoute).find({
       where: { pjpId: In(pjps.map((pjp) => pjp.id)) },
-      relations: ['route', 'route.area', 'route.distributor', 'route.distributor.area'],
+      relations: ['route', 'route.area', 'route.distributor', 'route.distributor.company', 'route.distributor.area'],
       order: { visitDate: 'ASC' },
     });
 
@@ -418,6 +419,7 @@ export class SalesmanSyncDownService {
       where: { userId: user.userId },
       relations: [
         'distributor',
+        'distributor.company',
         'distributor.area',
         'distributor.area.region',
       ],

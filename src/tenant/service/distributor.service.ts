@@ -6,6 +6,7 @@ import {
 import { Brackets, DataSource, Repository } from 'typeorm';
 import { Distributor } from 'src/tenant-db/entities/distributor.entity';
 import { Area } from 'src/tenant-db/entities/area.entity';
+import { Company } from 'src/tenant-db/entities/company.entity';
 import { ActivityLogService } from './activity-log.service';
 import { CreateDistributorDto } from '../dto/distributor/create-distributor.dto';
 import { UpdateDistributorDto } from '../dto/distributor/update-distributor.dto';
@@ -72,6 +73,17 @@ export class DistributorService {
   async create(tenantDb: DataSource, dto: CreateDistributorDto, user: any) {
     const distributorRepo = tenantDb.getRepository(Distributor);
     const areaRepo = tenantDb.getRepository(Area);
+    const companyRepo = tenantDb.getRepository(Company);
+
+    const company = await companyRepo.findOne({
+      where: { id: dto.companyId, isDeleted: false },
+    });
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+    if (!company.isActive) {
+      throw new ConflictException('Company is inactive');
+    }
 
     const area = await areaRepo.findOne({
       where: { id: dto.areaId },
@@ -91,6 +103,7 @@ export class DistributorService {
       countryId: dto.countryId?.trim() || null,
       stateId: dto.stateId?.trim() || null,
       cityId: dto.cityId?.trim() || null,
+      company,
       area,
       postalCode: this.normalize(dto.postalCode),
       locationTitle: this.normalize(dto.locationTitle),
@@ -120,12 +133,14 @@ export class DistributorService {
     limit: number,
     search: string,
     areaId: string | undefined,
+    companyId: string | undefined,
     isActive: string | undefined,
     user: any,
   ) {
     const distributorRepo = tenantDb.getRepository(Distributor);
     const query = distributorRepo
       .createQueryBuilder('distributor')
+      .leftJoinAndSelect('distributor.company', 'company')
       .leftJoinAndSelect('distributor.area', 'area')
       .where('distributor.isDeleted = :isDeleted', { isDeleted: false });
 
@@ -144,6 +159,10 @@ export class DistributorService {
 
     if (areaId?.trim()) {
       query.andWhere('area.id = :areaId', { areaId: areaId.trim() });
+    }
+
+    if (companyId?.trim()) {
+      query.andWhere('company.id = :companyId', { companyId: companyId.trim() });
     }
 
     const activeFilter = this.parseBoolean(isActive);
@@ -165,7 +184,14 @@ export class DistributorService {
       actorId: user.userId,
       action: 'DISTRIBUTOR_LISTED',
       description: 'Distributors listed',
-      metadata: { total, page, limit, areaId: areaId || null, isActive: activeFilter },
+      metadata: {
+        total,
+        page,
+        limit,
+        areaId: areaId || null,
+        companyId: companyId || null,
+        isActive: activeFilter,
+      },
     });
 
     return { result: distributorsWithGeoNames, meta: { total, page, limit } };
@@ -174,7 +200,7 @@ export class DistributorService {
   async view(tenantDb: DataSource, id: string, user: any) {
     const distributor = await tenantDb.getRepository(Distributor).findOne({
       where: { id, isDeleted: false },
-      relations: ['area', 'area.region'],
+      relations: ['company', 'area', 'area.region'],
     });
 
     if (!distributor) {
@@ -196,14 +222,28 @@ export class DistributorService {
   async edit(tenantDb: DataSource, id: string, dto: UpdateDistributorDto, user: any) {
     const distributorRepo = tenantDb.getRepository(Distributor);
     const areaRepo = tenantDb.getRepository(Area);
+    const companyRepo = tenantDb.getRepository(Company);
 
     const distributor = await distributorRepo.findOne({
       where: { id, isDeleted: false },
-      relations: ['area'],
+      relations: ['area', 'company'],
     });
 
     if (!distributor) {
       throw new NotFoundException('Distributor not found');
+    }
+
+    if (dto.companyId !== undefined) {
+      const company = await companyRepo.findOne({
+        where: { id: dto.companyId, isDeleted: false },
+      });
+      if (!company) {
+        throw new NotFoundException('Company not found');
+      }
+      if (!company.isActive) {
+        throw new ConflictException('Company is inactive');
+      }
+      distributor.company = company;
     }
 
     if (dto.areaId !== undefined) {

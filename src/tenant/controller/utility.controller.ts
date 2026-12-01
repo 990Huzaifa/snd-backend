@@ -41,9 +41,18 @@ export class TenantUtilityController {
         return this.utilityService.getAreas(tenantDb, regionId);
     }
 
+    @Get('companies')
+    async getCompanies(@TenantConnection() tenantDb: DataSource) {
+        return this.utilityService.getCompanies(tenantDb);
+    }
+
     @Get('distributors')
-    async getDistributors(@TenantConnection() tenantDb: DataSource, @Query('areaId') areaId?: string) {
-        return this.utilityService.getDistributors(tenantDb, areaId);
+    async getDistributors(
+        @TenantConnection() tenantDb: DataSource,
+        @Query('areaId') areaId?: string,
+        @Query('companyId') companyId?: string,
+    ) {
+        return this.utilityService.getDistributors(tenantDb, areaId, companyId);
     }
 
     @Get('product-categories')

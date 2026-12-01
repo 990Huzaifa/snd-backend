@@ -37,6 +37,9 @@ export class CreateDistributorDto {
   cityId?: string;
 
   @IsUUID()
+  companyId: string;
+
+  @IsUUID()
   areaId: string;
 
   @IsString()

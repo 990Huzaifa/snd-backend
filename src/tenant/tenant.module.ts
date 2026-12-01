@@ -20,6 +20,7 @@ import { TenantActivityLogController } from './controller/tenant-activity-log.co
 import { TenantDesignationController } from './controller/tenant-designation.controller';
 import { TenantNotificationController } from './controller/tenant-notification.controller';
 import { DistributorController } from './controller/distributor.controller';
+import { CompanyController } from './controller/company.controller';
 import { AreaController } from './controller/area.controller';
 import { FlavourController } from './controller/flavour.controller';
 import { ProductBrandController } from './controller/product-brand.controller';
@@ -73,6 +74,7 @@ import { ActivityLogService } from './service/activity-log.service';
 import { TenantDesignationService } from './service/tenant-designation.service';
 import { NotificationService } from './service/notification.service';
 import { DistributorService } from './service/distributor.service';
+import { CompanyService } from './service/company.service';
 import { AreaService } from './service/area.service';
 import { ProductBrandService } from './service/product/product-brand.service';
 import { ProductCategoryService } from './service/product/product-category.service';
@@ -173,6 +175,7 @@ import { DashboardService } from './service/dashboard.service';
     TenantDesignationController,
     TenantNotificationController,
     DistributorController,
+    CompanyController,
     AreaController,
     FlavourController,
     ProductBrandController,
@@ -232,6 +235,7 @@ import { DashboardService } from './service/dashboard.service';
     TenantDesignationService,
     NotificationService,
     DistributorService,
+    CompanyService,
     AreaService,
     FlavourService,
     ProductBrandService,

@@ -5,6 +5,7 @@ import { Role } from 'src/tenant-db/entities/role.entity';
 import { Permission } from 'src/tenant-db/entities/permission.entity';
 import { Region } from 'src/tenant-db/entities/region.entity';
 import { Area } from 'src/tenant-db/entities/area.entity';
+import { Company } from 'src/tenant-db/entities/company.entity';
 import { Distributor } from 'src/tenant-db/entities/distributor.entity';
 import {
   Flavour,
@@ -132,10 +133,29 @@ export class TenantUtilityService {
     return { result: areas };
   }
 
-  async getDistributors(tenantDb: DataSource, areaId?: string) {
-    const distributorsQueryBuilder = tenantDb.getRepository(Distributor).createQueryBuilder('distributor').leftJoin('distributor.area', 'area').where('distributor.isDeleted = :isDeleted', { isDeleted: false }).andWhere('distributor.isActive = :isActive', { isActive: true });
-    if (areaId) {   
+  async getCompanies(tenantDb: DataSource) {
+    const companies = await tenantDb.getRepository(Company).find({
+      where: { isDeleted: false, isActive: true },
+      select: ['id', 'name', 'code'],
+      order: { name: 'ASC' },
+    });
+
+    return { result: companies };
+  }
+
+  async getDistributors(tenantDb: DataSource, areaId?: string, companyId?: string) {
+    const distributorsQueryBuilder = tenantDb
+      .getRepository(Distributor)
+      .createQueryBuilder('distributor')
+      .leftJoin('distributor.area', 'area')
+      .leftJoin('distributor.company', 'company')
+      .where('distributor.isDeleted = :isDeleted', { isDeleted: false })
+      .andWhere('distributor.isActive = :isActive', { isActive: true });
+    if (areaId) {
       distributorsQueryBuilder.andWhere('area.id = :areaId', { areaId: areaId });
+    }
+    if (companyId) {
+      distributorsQueryBuilder.andWhere('company.id = :companyId', { companyId: companyId });
     }
     const distributors = await distributorsQueryBuilder.getMany();
 

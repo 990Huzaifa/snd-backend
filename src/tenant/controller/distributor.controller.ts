@@ -50,6 +50,7 @@ export class DistributorController {
     @Query('search') search: string = '',
     @Req() req: Request,
     @Query('areaId') areaId?: string,
+    @Query('companyId') companyId?: string,
     @Query('isActive') isActive?: string,
   ) {
     return this.distributorService.list(
@@ -58,6 +59,7 @@ export class DistributorController {
       limit,
       search,
       areaId,
+      companyId,
       isActive,
       req.user,
     );

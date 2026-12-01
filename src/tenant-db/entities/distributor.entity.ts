@@ -10,6 +10,7 @@ import {
 } from 'typeorm';
 import { SalesmanDistributor } from './user.entity';
 import { Area } from './area.entity';
+import { Company } from './company.entity';
 import { Route } from './route.entity';
 import { PurchaseStock } from './purchase-stock.entity';
 import { OpeningStock } from './opening-stock.entity';
@@ -46,6 +47,13 @@ export class Distributor {
 
     @Column({nullable: true})
     cityId: string;
+
+    @ManyToOne(() => Company, (company) => company.distributors, {
+        nullable: true,
+        onDelete: 'RESTRICT',
+    })
+    @JoinColumn({ name: 'companyId' })
+    company: Company;
 
     @ManyToOne(() => Area, (area) => area.distributors)
     @JoinColumn({ name: 'areaId' })
