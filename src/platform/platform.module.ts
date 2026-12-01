@@ -55,6 +55,7 @@ import { Invoice, InvoiceItem, InvoicePayment } from 'src/master-db/entities/inv
 import { InvoiceController } from './controller/invoice.controller';
 import { InvoiceService } from './services/invoice.service';
 import { TenantMigrationService } from './services/tenant-migration.service';
+import { TenantSeederService } from './services/tenant-seeder.service';
 
 @Module({
   imports: [
@@ -94,6 +95,6 @@ import { TenantMigrationService } from './services/tenant-migration.service';
     ]),
   ],
   controllers: [PlatformController, PlatformUserController, CustomerController, PlanController, AddonController, ModuleController, SubscriptionController, AnnouncementController, UtilityController, NotificationController, ActivityLogController, InvoiceController],
-  providers: [PlatformService, ProvisioningAdminService, TenantDatabaseService, TenantMigrationService, CustomerService, PlatformUserService, PlanService, AddonService, SubscriptionService, AnnouncementService, UtilityService, MailService, JwtService, ModuleService, NotificationService, PusherService, ActivityLogService, InvoiceService],
+  providers: [PlatformService, ProvisioningAdminService, TenantDatabaseService, TenantMigrationService, TenantSeederService, CustomerService, PlatformUserService, PlanService, AddonService, SubscriptionService, AnnouncementService, UtilityService, MailService, JwtService, ModuleService, NotificationService, PusherService, ActivityLogService, InvoiceService],
 })
 export class PlatformModule {}

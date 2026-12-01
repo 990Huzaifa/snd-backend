@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete, NotFoundException, UseGuards, Put, UseInterceptors, UploadedFile, Query } from '@nestjs/common';
 import { PlatformService } from './platform.service';
 import { TenantMigrationService } from './services/tenant-migration.service';
+import { TenantSeederService } from './services/tenant-seeder.service';
 import { ResolveTenantDto } from './dto/resolve-tenant.dto';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
@@ -20,6 +21,7 @@ export class PlatformController {
   constructor(
     private readonly platformService: PlatformService,
     private readonly tenantMigrationService: TenantMigrationService,
+    private readonly tenantSeederService: TenantSeederService,
   ) {}
 
   @Post('resolve')
@@ -72,6 +74,16 @@ export class PlatformController {
     @CurrentPlatformUser() user: any,
   ) {
     return this.tenantMigrationService.runTenantMigrations(tenantId, user);
+  }
+
+  @RequirePermissions('TENANT_SEED')
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @Post('seeders')
+  async runTenantSeeders(
+    @Query('tenantId') tenantId: string | undefined,
+    @CurrentPlatformUser() user: any,
+  ) {
+    return this.tenantSeederService.runTenantSeeders(tenantId, user);
   }
 
   @RequirePermissions('TENANT_VIEW')
