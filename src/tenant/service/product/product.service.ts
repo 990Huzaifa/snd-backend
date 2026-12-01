@@ -23,6 +23,7 @@ import {
   ProductPricing,
   Uom,
 } from 'src/tenant-db/entities/product.entity';
+import { Company } from 'src/tenant-db/entities/company.entity';
 import { Asset, AssetStatus } from 'src/tenant-db/entities/asset.entity';
 import {
   ASSET_RULES,
@@ -122,6 +123,19 @@ export class ProductService {
     });
     if (!brand) {
       throw new NotFoundException('Product brand not found');
+    }
+  }
+
+  private async ensureCompanyExists(tenantDb: DataSource, companyId: string) {
+    const company = await tenantDb.getRepository(Company).findOne({
+      where: { id: companyId, isDeleted: false },
+      select: ['id', 'isActive'],
+    });
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+    if (!company.isActive) {
+      throw new ConflictException('Company is inactive');
     }
   }
 
@@ -239,6 +253,7 @@ export class ProductService {
 
   async create(tenantDb: DataSource, tenantCode: string, dto: CreateProductDto, user: any) {
     const categoryId = dto.categoryId.trim();
+    const companyId = dto.companyId.trim();
     const brandId = dto.brandId?.trim();
     const skuCode = dto.skuCode.trim();
     const name = dto.name.trim();
@@ -247,6 +262,7 @@ export class ProductService {
     const productFlavours = this.normalizeProductFlavours(dto.flavours);
 
     await this.ensureCategoryExists(tenantDb, categoryId);
+    await this.ensureCompanyExists(tenantDb, companyId);
     if (brandId) {
       await this.ensureBrandExists(tenantDb, brandId);
     }
@@ -286,6 +302,7 @@ export class ProductService {
 
       const product = productRepo.create({
         categoryId,
+        companyId,
         brandId: brandId || null,
         skuCode,
         name,
@@ -360,16 +377,22 @@ export class ProductService {
     search?: string,
     categoryIdParam?: string,
     brandIdParam?: string,
+    companyIdParam?: string,
   ) {
     const qb = tenantDb
       .getRepository(Product)
       .createQueryBuilder('product')
       .leftJoinAndSelect('product.category', 'category')
+      .leftJoinAndSelect('product.company', 'company')
       .leftJoinAndSelect('product.brand', 'brand')
       .where('product.isDelete = :isDelete', { isDelete: false });
   
     if (categoryIdParam) {
       qb.andWhere('product.categoryId = :categoryId', { categoryId: categoryIdParam });
+    }
+
+    if (companyIdParam?.trim()) {
+      qb.andWhere('product.companyId = :companyId', { companyId: companyIdParam.trim() });
     }
   
     if (brandIdParam) {
@@ -452,6 +475,7 @@ export class ProductService {
       .getRepository(Product)
       .createQueryBuilder('product')
       .leftJoinAndSelect('product.category', 'category')
+      .leftJoinAndSelect('product.company', 'company')
       .leftJoinAndSelect('product.brand', 'brand')
       .leftJoinAndSelect('product.flavours', 'flavours')
       .leftJoinAndSelect('flavours.flavour', 'flavour')
@@ -499,6 +523,12 @@ export class ProductService {
       if (dto.categoryId !== undefined) {
         await this.ensureCategoryExists(tenantDb, dto.categoryId.trim());
         product.categoryId = dto.categoryId.trim();
+      }
+
+      if (dto.companyId !== undefined) {
+        const nextCompanyId = dto.companyId.trim();
+        await this.ensureCompanyExists(tenantDb, nextCompanyId);
+        product.companyId = nextCompanyId;
       }
 
       if (dto.brandId !== undefined) {

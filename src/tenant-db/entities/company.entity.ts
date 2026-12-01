@@ -7,6 +7,7 @@ import {
     UpdateDateColumn,
 } from 'typeorm';
 import { Distributor } from './distributor.entity';
+import { Product } from './product.entity';
 
 @Entity('companies')
 export class Company {
@@ -45,6 +46,9 @@ export class Company {
 
     @OneToMany(() => Distributor, (distributor) => distributor.company)
     distributors: Distributor[];
+
+    @OneToMany(() => Product, (product) => product.company)
+    products: Product[];
 
     @CreateDateColumn()
     createdAt: Date;

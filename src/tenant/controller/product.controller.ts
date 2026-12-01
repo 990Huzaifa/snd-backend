@@ -60,6 +60,7 @@ export class ProductController {
     @Query('search') search?: string,
     @Query('categoryId') categoryId?: string,
     @Query('brandId') brandId?: string,
+    @Query('companyId') companyId?: string,
   ) {
     return this.productService.list(
       tenantDb,
@@ -69,6 +70,7 @@ export class ProductController {
       search,
       categoryId,
       brandId,
+      companyId,
     );
   }
 

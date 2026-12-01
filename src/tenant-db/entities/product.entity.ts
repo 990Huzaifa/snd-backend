@@ -9,6 +9,7 @@ import {
     UpdateDateColumn,
 } from 'typeorm';
 import { User } from './user.entity';
+import { Company } from './company.entity';
 import { PurchaseStockItem } from './purchase-stock.entity';
 import { OpeningStockItem } from './opening-stock.entity';
 import { StockBalance, StockMovement } from './stock.entity';
@@ -126,6 +127,16 @@ export class Product {
     @ManyToOne(() => ProductCategory, (category) => category.products, { onDelete: 'RESTRICT' })
     @JoinColumn()
     category: ProductCategory;
+
+    @Column({ nullable: true })
+    companyId: string | null;
+
+    @ManyToOne(() => Company, (company) => company.products, {
+        nullable: true,
+        onDelete: 'RESTRICT',
+    })
+    @JoinColumn({ name: 'companyId' })
+    company: Company | null;
 
     @Column({unique: true })
     skuCode: string;

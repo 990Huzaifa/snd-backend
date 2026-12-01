@@ -48,6 +48,10 @@ export class UpdateProductDto {
   categoryId?: string;
 
   @IsOptional()
+  @IsUUID()
+  companyId?: string;
+
+  @IsOptional()
   @IsString()
   skuCode?: string;
 

@@ -49,6 +49,9 @@ export class CreateProductDto {
   @IsUUID()
   categoryId: string;
 
+  @IsUUID()
+  companyId: string;
+
   @IsString()
   skuCode: string;
 

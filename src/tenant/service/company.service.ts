@@ -6,6 +6,7 @@ import {
 import { Brackets, DataSource, Repository } from 'typeorm';
 import { Company } from 'src/tenant-db/entities/company.entity';
 import { Distributor } from 'src/tenant-db/entities/distributor.entity';
+import { Product } from 'src/tenant-db/entities/product.entity';
 import { ActivityLogService } from './activity-log.service';
 import { CreateCompanyDto } from '../dto/company/create-company.dto';
 import { UpdateCompanyDto } from '../dto/company/update-company.dto';
@@ -251,6 +252,7 @@ export class CompanyService {
   async delete(tenantDb: DataSource, id: string, user: any) {
     const companyRepo = tenantDb.getRepository(Company);
     const distributorRepo = tenantDb.getRepository(Distributor);
+    const productRepo = tenantDb.getRepository(Product);
 
     const company = await companyRepo.findOne({
       where: { id, isDeleted: false },
@@ -264,6 +266,13 @@ export class CompanyService {
     });
     if (distributorCount > 0) {
       throw new ConflictException('Company is in use by distributors and cannot be deleted');
+    }
+
+    const productCount = await productRepo.count({
+      where: { companyId: company.id, isDelete: false },
+    });
+    if (productCount > 0) {
+      throw new ConflictException('Company is in use by products and cannot be deleted');
     }
 
     company.isDeleted = true;
