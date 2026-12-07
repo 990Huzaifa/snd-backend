@@ -33,15 +33,39 @@ import {
 import { CreateProductDto } from '../../dto/product/create-product.dto';
 import { UpdateProductDto } from '../../dto/product/update-product.dto';
 import { ActivityLogService } from '../activity-log.service';
+import { NotificationService } from '../notification.service';
+import { TenantJob, TenantJobService } from '../tenant-job.service';
 import { S3Service } from 'src/common/s3/s3.service';
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
+import * as XLSX from 'xlsx';
+
+type ParsedProductImportRow = {
+  row: number;
+  companyCode: string;
+  categorySlug: string;
+  brandName: string | null;
+  skuCode: string;
+  name: string;
+  description: string | null;
+  hsCode: string | null;
+  isActive: boolean;
+  flavourSkus: string[];
+  uomName: string;
+  tradePrice: string;
+  retailPrice: string;
+  quantity: number;
+  gst: string;
+  offer: string;
+};
 
 @Injectable()
 export class ProductService {
   constructor(
     private readonly activityLogService: ActivityLogService,
     private readonly s3Service: S3Service,
+    private readonly notificationService: NotificationService,
+    private readonly tenantJobService: TenantJobService,
   ) {}
 
   private dedupeAssetIdsPreserveOrder(ids: string[]): string[] {
@@ -812,5 +836,440 @@ export class ProductService {
         status: product.isActive,
       },
     };
+  }
+
+  private findColumnIndex(headers: string[], acceptedNames: string[]): number {
+    return headers.findIndex((header) => acceptedNames.includes(header));
+  }
+
+  private parseBooleanCell(value: string, rowNumber: number): boolean {
+    const normalized = value.trim().toLowerCase();
+    if (['true', '1', 'yes', 'y'].includes(normalized)) {
+      return true;
+    }
+    if (['false', '0', 'no', 'n'].includes(normalized)) {
+      return false;
+    }
+    throw new BadRequestException(`Invalid isActive value at CSV row ${rowNumber}`);
+  }
+
+  private parseProductRowsFromFile(file: Express.Multer.File): ParsedProductImportRow[] {
+    const extension = file.originalname.split('.').pop()?.toLowerCase();
+    if (!extension || !['csv', 'xls', 'xlsx'].includes(extension)) {
+      throw new BadRequestException('Only CSV, XLS, and XLSX files are supported');
+    }
+
+    const workbook = XLSX.read(file.buffer, { type: 'buffer' });
+    const firstSheetName = workbook.SheetNames[0];
+    if (!firstSheetName) {
+      throw new BadRequestException('File is empty');
+    }
+
+    const sheet = workbook.Sheets[firstSheetName];
+    const rows = XLSX.utils.sheet_to_json<Array<string | number | null>>(sheet, {
+      header: 1,
+      blankrows: false,
+      raw: false,
+    });
+
+    if (!rows.length) {
+      throw new BadRequestException('File is empty');
+    }
+
+    const headers = (rows[0] ?? []).map((value) => String(value ?? '').trim().toLowerCase());
+    const companyCodeIndex = this.findColumnIndex(headers, ['companycode', 'company_code']);
+    const categorySlugIndex = this.findColumnIndex(headers, ['categoryslug', 'category_slug']);
+    const brandNameIndex = this.findColumnIndex(headers, ['brandname', 'brand_name']);
+    const skuCodeIndex = this.findColumnIndex(headers, ['skucode', 'sku_code', 'sku']);
+    const nameIndex = this.findColumnIndex(headers, ['name']);
+    const descriptionIndex = this.findColumnIndex(headers, ['description']);
+    const hsCodeIndex = this.findColumnIndex(headers, ['hscode', 'hs_code']);
+    const isActiveIndex = this.findColumnIndex(headers, ['isactive', 'is_active']);
+    const flavourSkusIndex = this.findColumnIndex(headers, [
+      'flavourskus',
+      'flavour_skus',
+      'flavoursku',
+    ]);
+    const uomNameIndex = this.findColumnIndex(headers, ['uomname', 'uom_name', 'uom']);
+    const tradePriceIndex = this.findColumnIndex(headers, ['tradeprice', 'trade_price']);
+    const retailPriceIndex = this.findColumnIndex(headers, ['retailprice', 'retail_price']);
+    const quantityIndex = this.findColumnIndex(headers, ['quantity', 'qty']);
+    const gstIndex = this.findColumnIndex(headers, ['gst']);
+    const offerIndex = this.findColumnIndex(headers, ['offer']);
+
+    if (
+      companyCodeIndex < 0 ||
+      categorySlugIndex < 0 ||
+      skuCodeIndex < 0 ||
+      nameIndex < 0 ||
+      isActiveIndex < 0 ||
+      flavourSkusIndex < 0 ||
+      uomNameIndex < 0 ||
+      tradePriceIndex < 0 ||
+      retailPriceIndex < 0 ||
+      quantityIndex < 0
+    ) {
+      throw new BadRequestException(
+        'CSV must contain headers: companyCode, categorySlug, skuCode, name, isActive, flavourSkus, uomName, tradePrice, retailPrice, quantity',
+      );
+    }
+
+    const parsedRows: ParsedProductImportRow[] = [];
+    for (let i = 1; i < rows.length; i += 1) {
+      const row = rows[i] ?? [];
+      const rowNumber = i + 1;
+      const companyCode = String(row[companyCodeIndex] ?? '').trim();
+      const categorySlug = String(row[categorySlugIndex] ?? '').trim();
+      const brandNameRaw =
+        brandNameIndex >= 0 ? String(row[brandNameIndex] ?? '').trim() : '';
+      const skuCode = String(row[skuCodeIndex] ?? '').trim();
+      const name = String(row[nameIndex] ?? '').trim();
+      const description =
+        descriptionIndex >= 0
+          ? String(row[descriptionIndex] ?? '').trim() || null
+          : null;
+      const hsCode =
+        hsCodeIndex >= 0 ? String(row[hsCodeIndex] ?? '').trim() || null : null;
+      const isActiveRaw = String(row[isActiveIndex] ?? '').trim();
+      const flavourSkusRaw = String(row[flavourSkusIndex] ?? '').trim();
+      const uomName = String(row[uomNameIndex] ?? '').trim();
+      const tradePrice = String(row[tradePriceIndex] ?? '').trim();
+      const retailPrice = String(row[retailPriceIndex] ?? '').trim();
+      const quantityRaw = String(row[quantityIndex] ?? '').trim();
+      const gst =
+        gstIndex >= 0 ? String(row[gstIndex] ?? '').trim() : '';
+      const offer =
+        offerIndex >= 0 ? String(row[offerIndex] ?? '').trim() : '';
+
+      if (
+        !companyCode &&
+        !categorySlug &&
+        !skuCode &&
+        !name &&
+        !flavourSkusRaw &&
+        !uomName &&
+        !tradePrice &&
+        !retailPrice &&
+        !quantityRaw
+      ) {
+        continue;
+      }
+
+      if (!companyCode || !categorySlug || !skuCode || !name || !flavourSkusRaw || !uomName) {
+        throw new BadRequestException(`Missing required values at CSV row ${rowNumber}`);
+      }
+      if (!tradePrice || !retailPrice || !quantityRaw || !isActiveRaw) {
+        throw new BadRequestException(`Missing required values at CSV row ${rowNumber}`);
+      }
+
+      const quantity = Number(quantityRaw);
+      if (!Number.isFinite(quantity) || quantity < 1) {
+        throw new BadRequestException(
+          `Quantity must be a number >= 1 at CSV row ${rowNumber}`,
+        );
+      }
+
+      const flavourSkus = this.parseCsvIds(flavourSkusRaw);
+      if (!flavourSkus.length) {
+        throw new BadRequestException(`flavourSkus is required at CSV row ${rowNumber}`);
+      }
+
+      parsedRows.push({
+        row: rowNumber,
+        companyCode,
+        categorySlug,
+        brandName: brandNameRaw || null,
+        skuCode,
+        name,
+        description,
+        hsCode,
+        isActive: this.parseBooleanCell(isActiveRaw, rowNumber),
+        flavourSkus,
+        uomName,
+        tradePrice,
+        retailPrice,
+        quantity,
+        gst,
+        offer,
+      });
+    }
+
+    if (!parsedRows.length) {
+      throw new BadRequestException('No product rows found in file');
+    }
+
+    return parsedRows;
+  }
+
+  private async notifyImportCompletion(
+    tenantDb: DataSource,
+    job: TenantJob,
+    user: any,
+    tenantCode: string,
+    status: 'completed' | 'failed',
+  ) {
+    const title =
+      status === 'completed' ? 'Product import completed' : 'Product import failed';
+    const message =
+      status === 'completed'
+        ? `Import finished. Inserted: ${job.inserted}, Failed: ${job.failed}, Total: ${job.totalRows}`
+        : `Import failed for ${job.fileName}. Please review import logs.`;
+
+    await this.notificationService.createNotification(
+      tenantDb,
+      {
+        userId: user.userId,
+        title,
+        message,
+        type: 'product_import',
+      },
+      tenantCode,
+      {
+        job: {
+          id: job.id,
+          jobType: job.jobType,
+          status,
+          fileName: job.fileName,
+          totalRows: job.totalRows,
+          inserted: job.inserted,
+          failed: job.failed,
+          completedAt: job.completedAt,
+          logs: job.logs,
+        },
+      },
+    );
+  }
+
+  private async importSingleProductRow(
+    tenantDb: DataSource,
+    row: ParsedProductImportRow,
+    user: any,
+  ) {
+    const company = await tenantDb.getRepository(Company).findOne({
+      where: { code: row.companyCode, isDeleted: false },
+      select: ['id', 'isActive', 'code'],
+    });
+    if (!company) {
+      throw new NotFoundException(`Company not found for code ${row.companyCode}`);
+    }
+    if (!company.isActive) {
+      throw new ConflictException(`Company is inactive for code ${row.companyCode}`);
+    }
+
+    const category = await tenantDb.getRepository(ProductCategory).findOne({
+      where: { slug: row.categorySlug },
+      select: ['id', 'slug'],
+    });
+    if (!category) {
+      throw new NotFoundException(`Category not found for slug ${row.categorySlug}`);
+    }
+
+    let brandId: string | null = null;
+    if (row.brandName) {
+      const brand = await tenantDb.getRepository(ProductBrand).findOne({
+        where: { name: row.brandName },
+        select: ['id', 'name'],
+      });
+      if (!brand) {
+        throw new NotFoundException(`Brand not found for name ${row.brandName}`);
+      }
+      brandId = brand.id;
+    }
+
+    const flavours = await tenantDb.getRepository(Flavour).find({
+      where: { sku: In(row.flavourSkus) },
+      select: ['id', 'sku', 'name'],
+    });
+    const flavourBySku = new Map(
+      flavours
+        .filter((flavour) => flavour.sku)
+        .map((flavour) => [flavour.sku!.trim(), flavour]),
+    );
+    const missingFlavourSkus = row.flavourSkus.filter((sku) => !flavourBySku.has(sku));
+    if (missingFlavourSkus.length) {
+      throw new NotFoundException(
+        `Flavour(s) not found for sku: ${missingFlavourSkus.join(', ')}`,
+      );
+    }
+
+    const uom = await tenantDb.getRepository(Uom).findOne({
+      where: { name: row.uomName },
+      select: ['id', 'name'],
+    });
+    if (!uom) {
+      throw new NotFoundException(`UOM not found for name ${row.uomName}`);
+    }
+
+    await this.ensureSkuUnique(tenantDb, row.skuCode);
+
+    const createdProduct = await tenantDb.transaction(async (manager) => {
+      const productRepo = manager.getRepository(Product);
+      const productFlavourRepo = manager.getRepository(ProductFlavour);
+      const productPricingRepo = manager.getRepository(ProductPricing);
+
+      const product = productRepo.create({
+        categoryId: category.id,
+        companyId: company.id,
+        brandId,
+        skuCode: row.skuCode,
+        name: row.name,
+        description: row.description,
+        hsCode: row.hsCode,
+        image: null,
+        isActive: row.isActive,
+        createdBy: user.userId,
+      });
+      const savedProduct = await productRepo.save(product);
+
+      const flavourRows = row.flavourSkus.map((sku) => {
+        const flavour = flavourBySku.get(sku)!;
+        return productFlavourRepo.create({
+          productId: savedProduct.id,
+          flavourId: flavour.id,
+          productFlavourSku: this.resolveProductFlavourSku(row.skuCode, flavour),
+        });
+      });
+      await productFlavourRepo.save(flavourRows);
+
+      await productPricingRepo.save(
+        productPricingRepo.create({
+          productId: savedProduct.id,
+          uomId: uom.id,
+          tradePrice: row.tradePrice,
+          retailPrice: row.retailPrice,
+          quantity: row.quantity,
+          gst: this.normalizeDecimal(row.gst),
+          offer: this.normalizeDecimal(row.offer),
+        }),
+      );
+
+      return savedProduct;
+    });
+
+    return createdProduct;
+  }
+
+  private async processImportJob(
+    tenantDb: DataSource,
+    jobId: string,
+    rows: ParsedProductImportRow[],
+    user: any,
+    tenantCode: string,
+  ) {
+    this.tenantJobService.startJob(jobId);
+
+    for (const row of rows) {
+      try {
+        const created = await this.importSingleProductRow(tenantDb, row, user);
+        this.tenantJobService.appendLog(jobId, {
+          row: row.row,
+          name: row.skuCode,
+          status: 'success',
+          metadata: {
+            productId: created.id,
+            skuCode: created.skuCode,
+            companyCode: row.companyCode,
+          },
+        });
+      } catch (error) {
+        this.tenantJobService.appendLog(jobId, {
+          row: row.row,
+          name: row.skuCode || row.name,
+          status: 'error',
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    }
+
+    const completedJob = this.tenantJobService.completeJob(jobId);
+
+    await this.activityLogService.recordActivityLog(tenantDb, {
+      actorId: user.userId,
+      action: 'TENANT_JOB_COMPLETED',
+      description: `Product import completed for ${completedJob.fileName}`,
+      metadata: {
+        jobId: completedJob.id,
+        jobType: completedJob.jobType,
+        fileName: completedJob.fileName,
+        totalRows: completedJob.totalRows,
+        inserted: completedJob.inserted,
+        failed: completedJob.failed,
+      },
+    });
+
+    await this.notifyImportCompletion(tenantDb, completedJob, user, tenantCode, 'completed');
+  }
+
+  async importProducts(
+    tenantDb: DataSource,
+    file: Express.Multer.File,
+    user: any,
+    tenantCode: string,
+  ) {
+    if (!file?.buffer?.length) {
+      throw new BadRequestException('File is required');
+    }
+
+    const rows = this.parseProductRowsFromFile(file);
+
+    const job = this.tenantJobService.createJob({
+      tenantCode,
+      jobType: 'PRODUCT_IMPORT',
+      fileName: file.originalname,
+      createdBy: user.userId,
+      totalRows: rows.length,
+    });
+
+    await this.activityLogService.recordActivityLog(tenantDb, {
+      actorId: user.userId,
+      action: 'TENANT_JOB_STARTED',
+      description: `Product import started for ${file.originalname}`,
+      metadata: {
+        jobId: job.id,
+        jobType: job.jobType,
+        fileName: file.originalname,
+        totalRows: rows.length,
+      },
+    });
+
+    void this.processImportJob(tenantDb, job.id, rows, user, tenantCode).catch(async (error) => {
+      this.tenantJobService.failJob(job.id);
+      this.tenantJobService.appendLog(job.id, {
+        row: 0,
+        name: '',
+        status: 'error',
+        error: error instanceof Error ? error.message : 'Unknown processing failure',
+      });
+
+      const failedJob = this.tenantJobService.getJobById(job.id, tenantCode, user.userId);
+      await this.activityLogService.recordActivityLog(tenantDb, {
+        actorId: user.userId,
+        action: 'TENANT_JOB_FAILED',
+        description: `Product import failed for ${file.originalname}`,
+        metadata: {
+          jobId: job.id,
+          jobType: job.jobType,
+          fileName: file.originalname,
+          error: error instanceof Error ? error.message : String(error),
+        },
+      });
+
+      await this.notifyImportCompletion(tenantDb, failedJob, user, tenantCode, 'failed');
+    });
+
+    return {
+      message: 'Product import started',
+      jobId: job.id,
+      status: job.status,
+      totalRows: job.totalRows,
+    };
+  }
+
+  getImportJobStatus(jobId: string, user: any, tenantCode: string) {
+    return this.tenantJobService.getJobById(jobId, tenantCode, user.userId);
+  }
+
+  getMyImportJobs(user: any, tenantCode: string) {
+    return this.tenantJobService.listJobsByType(tenantCode, 'PRODUCT_IMPORT');
   }
 }

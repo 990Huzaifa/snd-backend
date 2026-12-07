@@ -7,11 +7,12 @@ import {
   Put,
   Query,
   Req,
-  UploadedFiles,
+  UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
 import { TenantJwtAuthGuard } from 'src/auth/tenant-jwt-auth.guard';
 import { TenantPermissionGuard } from 'src/auth/tenant-permission.guard';
@@ -26,7 +27,6 @@ import {
 import { CreateProductDto } from '../dto/product/create-product.dto';
 import { UpdateProductDto } from '../dto/product/update-product.dto';
 import { ProductService } from '../service/product/product.service';
-import { FilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('tenant/products')
 @UseGuards(
@@ -49,6 +49,33 @@ export class ProductController {
     return this.productService.create(tenantDb, tenantCode, dto, req.user);
   }
 
+  @Post('import')
+  @RequirePermissions('CREATE_PRODUCT')
+  @UseInterceptors(FileInterceptor('file'))
+  importProducts(
+    @TenantConnection() tenantDb: DataSource,
+    @UploadedFile() file: Express.Multer.File,
+    @Req() req: Request,
+    @TenantCode() tenantCode: string,
+  ) {
+    return this.productService.importProducts(tenantDb, file, req.user, tenantCode);
+  }
+
+  @Get('import/jobs')
+  @RequirePermissions('LIST_PRODUCT')
+  getMyImportJobs(@Req() req: Request, @TenantCode() tenantCode: string) {
+    return this.productService.getMyImportJobs(req.user, tenantCode);
+  }
+
+  @Get('import/jobs/:jobId')
+  @RequirePermissions('LIST_PRODUCT')
+  getImportJobStatus(
+    @Param('jobId') jobId: string,
+    @Req() req: Request,
+    @TenantCode() tenantCode: string,
+  ) {
+    return this.productService.getImportJobStatus(jobId, req.user, tenantCode);
+  }
 
   @Get()
   @RequirePermissions('LIST_PRODUCT')
