@@ -1,7 +1,8 @@
 import { Column, CreateDateColumn, PrimaryGeneratedColumn, Entity, UpdateDateColumn, JoinColumn, OneToMany, ManyToOne } from "typeorm";
 
 export enum LIMIT_KEY {
-    USER = 'USER',
+    DASHBOARD_USER = 'DASHBOARD_USER',
+    APP_USER = 'APP_USER',
     STORAGE = 'STORAGE',
     SQL_AGENT_DAILY = 'SQL_AGENT_DAILY',
     SQL_AGENT_MONTHLY = 'SQL_AGENT_MONTHLY',
