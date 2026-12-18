@@ -61,6 +61,7 @@ import { MerchandiserSyncUpController } from './controller/merchandiser/sync-up.
 import { SpgSyncDownController } from './controller/spg-app/sync-down.controller';
 import { AttendanceController } from './controller/attendance.controller';
 import { ProfileController } from './controller/profile.controller';
+import { DeleteUserRequestController } from './controller/delete-user-request.controller';
 import { InventoryReportController } from './controller/report/inventory-report.controller';
 import { InventoryForecastReportController } from './controller/report/inventory-forecast-report.controller';
 import { RetailerVisitReportController } from './controller/report/retailer-visit-report.controller';
@@ -133,6 +134,7 @@ import { DatabaseBackupController } from './controller/database-backup.controlle
 import { TenantDatabaseBackupService } from './service/tenant-database-backup.service';
 import { PgDumpService } from './service/pg-dump.service';
 import { ProfileService } from './service/profile.service';
+import { DeleteUserRequestService } from './service/delete-user-request.service';
 import { InventoryReportService } from './service/report/inventory-report.service';
 import { InventoryForecastReportService } from './service/report/inventory-forecast-report.service';
 import { RetailerVisitReportService } from './service/report/retailer-visit-report.service';
@@ -217,6 +219,7 @@ import { DashboardService } from './service/dashboard.service';
     SpgSyncDownController,
     AttendanceController,
     ProfileController,
+    DeleteUserRequestController,
     DatabaseBackupController,
     InventoryReportController,
     InventoryForecastReportController,
@@ -288,6 +291,7 @@ import { DashboardService } from './service/dashboard.service';
     TenantDatabaseBackupService,
     PgDumpService,
     ProfileService,
+    DeleteUserRequestService,
     InventoryReportService,
     InventoryForecastReportService,
     RetailerVisitReportService,

@@ -35,6 +35,7 @@ export const TENANT_PERMISSIONS = [
   { code: 'CHECK_OUT_ATTENDANCE', name: 'Check Out Attendance' },
 
   { code: 'LIST_USER', name: 'List Users' },
+  { code: 'LIST_DELETE_USER_REQUEST', name: 'List Delete User Requests' },
   { code: 'LIST_ROLE', name: 'List Role' },
   { code: 'LIST_DESIGNATION', name: 'List Designation' },
   { code: 'LIST_COMPANY', name: 'List Company' },

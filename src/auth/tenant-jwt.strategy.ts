@@ -15,6 +15,16 @@ export type TenantJwtPayload = {
   type?: string;
 };
 
+export type TenantRequestUser = {
+  userId: string;
+  tenantId: string;
+  role: string;
+  tenantStatus?: TenantStatus;
+  tenantCode?: string;
+  tenantSubdomain?: string;
+  tenantName?: string;
+};
+
 @Injectable()
 export class TenantJwtStrategy extends PassportStrategy(Strategy, 'tenant-jwt') {
   constructor() {
@@ -33,7 +43,7 @@ export class TenantJwtStrategy extends PassportStrategy(Strategy, 'tenant-jwt') 
     if (!userId || !payload.tenantId) {
       throw new UnauthorizedException();
     }
-    return {
+    const user: TenantRequestUser = {
       userId,
       tenantId: payload.tenantId,
       role: payload.role,
@@ -42,5 +52,6 @@ export class TenantJwtStrategy extends PassportStrategy(Strategy, 'tenant-jwt') 
       tenantSubdomain: payload.tenantSubdomain,
       tenantName: payload.tenantName,
     };
+    return user;
   }
 }
