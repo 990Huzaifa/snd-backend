@@ -388,10 +388,10 @@ export class TenantAuthService {
         throw new UnauthorizedException('User is deleted contact your administrator');
       }
 
-      this.applyDeviceBinding(user, dto);
+      // this.applyDeviceBinding(user, dto);
       user.fcmToken = dto.fcmToken ?? null;
       await userRepo.save(user);
-      this.assertDeviceApprovedForLogin(user);
+      // this.assertDeviceApprovedForLogin(user);
       
     }
     const payload = {
