@@ -76,6 +76,16 @@ export class PlatformController {
     return this.tenantMigrationService.runTenantMigrations(tenantId, user);
   }
 
+  @RequirePermissions('TENANT_MIGRATE')
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @Post(':id/migration-update')
+  async runTenantMigrationUpdate(
+    @Param('id') tenantId: string,
+    @CurrentPlatformUser() user: any,
+  ) {
+    return this.tenantMigrationService.runTenantMigrations(tenantId, user);
+  }
+
   @RequirePermissions('TENANT_SEED')
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @Post('seeders')
