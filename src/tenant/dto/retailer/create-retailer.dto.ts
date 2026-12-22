@@ -1,5 +1,6 @@
 import {
   IsArray,
+  IsBoolean,
   IsEmail,
   IsEnum,
   IsNumber,
@@ -60,6 +61,10 @@ export class CreateRetailerDto {
 
   @IsString()
   maxRadius: string;
+
+  @IsOptional()
+  @IsBoolean()
+  locationLock?: boolean;
 
   @IsString()
   creditLimit: string;

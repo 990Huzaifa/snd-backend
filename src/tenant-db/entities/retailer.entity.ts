@@ -109,6 +109,9 @@ export class Retailer {
     @Column()
     maxRadius: string;
 
+    @Column({ default: true })
+    locationLock: boolean;
+
     @Column()
     creditLimit: string;
 

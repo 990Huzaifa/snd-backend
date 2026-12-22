@@ -182,6 +182,7 @@ export class RetailerService {
         latitude: this.normalize(dto.latitude),
         longitude: this.normalize(dto.longitude),
         maxRadius: this.normalize(dto.maxRadius),
+        locationLock: dto.locationLock ?? true,
         creditLimit: this.normalize(dto.creditLimit),
         class: dto.class,
         status: dto.status ?? Status.PENDING,
@@ -458,6 +459,7 @@ export class RetailerService {
       if (dto.latitude !== undefined) retailer.latitude = this.normalize(dto.latitude);
       if (dto.longitude !== undefined) retailer.longitude = this.normalize(dto.longitude);
       if (dto.maxRadius !== undefined) retailer.maxRadius = this.normalize(dto.maxRadius);
+      if (dto.locationLock !== undefined) retailer.locationLock = dto.locationLock;
       if (dto.creditLimit !== undefined) {
         retailer.creditLimit = this.normalize(dto.creditLimit);
       }

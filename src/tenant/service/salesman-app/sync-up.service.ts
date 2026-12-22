@@ -353,6 +353,7 @@ export class SalesmanSyncUpService {
             latitude: this.normalize(shop.latitude),
             longitude: this.normalize(shop.longitude),
             maxRadius: DEFAULT_MAX_RADIUS,
+            locationLock: shop.locationLock ?? true,
             creditLimit: DEFAULT_CREDIT_LIMIT,
             class: shop.class,
             status,

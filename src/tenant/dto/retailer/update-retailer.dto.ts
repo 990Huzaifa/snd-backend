@@ -1,5 +1,6 @@
 import {
   IsArray,
+  IsBoolean,
   IsEmail,
   IsEnum,
   IsOptional,
@@ -65,6 +66,10 @@ export class UpdateRetailerDto {
   @IsOptional()
   @IsString()
   maxRadius?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  locationLock?: boolean;
 
   @IsOptional()
   @IsString()

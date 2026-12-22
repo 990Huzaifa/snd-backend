@@ -2,6 +2,7 @@ import { Transform, Type } from 'class-transformer';
 import {
     ArrayMinSize,
     IsArray,
+    IsBoolean,
     IsEnum,
     IsOptional,
     IsString,
@@ -49,6 +50,10 @@ export class CreateRetailerShopDto {
 
     @IsString()
     longitude: string;
+
+    @IsOptional()
+    @IsBoolean()
+    locationLock?: boolean;
 
     @IsEnum(RetailerClass)
     class: RetailerClass;
