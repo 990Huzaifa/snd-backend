@@ -64,6 +64,7 @@ import {
     SyncRetailerInventoryItemDto,
 } from '../../dto/salesman-app/retailer-inventory/sync-retailer-inventory.dto';
 import { RetailerInventoryService } from '../retailer/retailer-inventory.service';
+import { SystemSettingService } from '../system-setting.service';
 
 const DEFAULT_MAX_RADIUS = '1';
 const DEFAULT_CREDIT_LIMIT = '0.00';
@@ -127,6 +128,7 @@ export class SalesmanSyncUpService {
         private readonly saleVoucherService: SaleVoucherService,
         private readonly saleReturnService: SaleReturnService,
         private readonly retailerInventoryService: RetailerInventoryService,
+        private readonly systemSettingService: SystemSettingService,
     ) {}
 
     private normalize(value: string): string {
@@ -259,6 +261,7 @@ export class SalesmanSyncUpService {
         row: RetailerSyncRow,
         userId: string,
         tenantCode: string,
+        autoApproveRetailer: boolean,
     ): Promise<Partial<Retailer>> {
         const retailerId = randomUUID();
         let imageUrl = this.normalizeOptional(row.shop.image);
@@ -269,7 +272,7 @@ export class SalesmanSyncUpService {
 
         return {
             id: retailerId,
-            ...this.toRetailerEntity(row.shop, userId),
+            ...this.toRetailerEntity(row.shop, userId, autoApproveRetailer),
             image: imageUrl,
         };
     }
@@ -336,8 +339,12 @@ export class SalesmanSyncUpService {
     private toRetailerEntity(
         shop: CreateRetailerShopDto,
         userId: string,
+        autoApproveRetailer: boolean,
     ): Partial<Retailer> {
-        const status = shop.status ?? Status.PENDING;
+        const status = this.systemSettingService.resolveRetailerCreateStatus(
+            shop.status,
+            autoApproveRetailer,
+        );
         return {
             shopName: this.normalize(shop.shopName),
             ownerName: this.normalize(shop.ownerName),
@@ -373,6 +380,9 @@ export class SalesmanSyncUpService {
         tenantCode: string,
     ) {
         this.tenantJobService.startJob(jobId);
+
+        const settings = await this.systemSettingService.ensure(tenantDb);
+        const autoApproveRetailer = settings.autoApproveRetailer === true;
 
         const routeIds = new Set(
             (
@@ -430,7 +440,12 @@ export class SalesmanSyncUpService {
             try {
                 validRows.push({
                     row,
-                    entity: await this.buildRetailerEntity(row, user.userId, tenantCode),
+                    entity: await this.buildRetailerEntity(
+                        row,
+                        user.userId,
+                        tenantCode,
+                        autoApproveRetailer,
+                    ),
                 });
             } catch (error) {
                 this.tenantJobService.appendLog(jobId, {

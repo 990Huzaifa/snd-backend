@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNumberString,
@@ -46,4 +47,9 @@ export class UpdateSystemSettingDto {
   @ArrayUnique()
   @IsEnum(WeekDay, { each: true })
   weeklyHolidays?: WeekDay[];
+
+  /** When true, newly created retailers are auto-approved (ACTIVE). */
+  @IsOptional()
+  @IsBoolean()
+  autoApproveRetailer?: boolean;
 }

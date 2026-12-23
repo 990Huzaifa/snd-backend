@@ -27,6 +27,7 @@ import {
 } from '../../config/asset-rules.config';
 import { S3Service } from 'src/common/s3/s3.service';
 import { RetailerLedgerService } from './retailer-ledger.service';
+import { SystemSettingService } from '../system-setting.service';
 
 @Injectable()
 export class RetailerService {
@@ -34,6 +35,7 @@ export class RetailerService {
     private readonly activityLogService: ActivityLogService,
     private readonly s3Service: S3Service,
     private readonly retailerLedgerService: RetailerLedgerService,
+    private readonly systemSettingService: SystemSettingService,
   ) {}
 
   private normalize(value: string) {
@@ -142,8 +144,13 @@ export class RetailerService {
     if (!channel) {
       throw new NotFoundException('Retailer channel not found');
     }
-    //if status is pending, then approvedBy is null else approvedBy is the user id
-    const approvedBy = dto.status === Status.PENDING ? null : user.userId;
+    const settings = await this.systemSettingService.ensure(tenantDb);
+    const status = this.systemSettingService.resolveRetailerCreateStatus(
+      dto.status,
+      settings.autoApproveRetailer === true,
+    );
+    // If status is pending, then approvedBy is null; otherwise approvedBy is the user id
+    const approvedBy = status === Status.PENDING ? null : user.userId;
     const uniqueAssetIds = dto.assetIds?.length
       ? this.dedupeAssetIdsPreserveOrder(
           dto.assetIds.map((id) => id.trim()).filter(Boolean),
@@ -185,7 +192,7 @@ export class RetailerService {
         locationLock: dto.locationLock ?? true,
         creditLimit: this.normalize(dto.creditLimit),
         class: dto.class,
-        status: dto.status ?? Status.PENDING,
+        status,
         createdBy: user.userId,
         approvedBy: approvedBy,
         routeId: dto.routeId,

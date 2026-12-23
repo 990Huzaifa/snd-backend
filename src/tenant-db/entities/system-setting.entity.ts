@@ -47,6 +47,13 @@ export class SystemSetting {
   })
   weeklyHolidays: WeekDay[];
 
+  /**
+   * When true, newly created retailers are saved as ACTIVE
+   * instead of PENDING.
+   */
+  @Column({ type: 'boolean', default: false })
+  autoApproveRetailer: boolean;
+
   @CreateDateColumn()
   createdAt: Date;
 

@@ -4,6 +4,7 @@ import {
   SystemSetting,
   WeekDay,
 } from 'src/tenant-db/entities/system-setting.entity';
+import { Status } from 'src/tenant-db/entities/retailer.entity';
 import { ActivityLogService } from './activity-log.service';
 import { UpdateSystemSettingDto } from '../dto/system-setting/update-system-setting.dto';
 
@@ -13,6 +14,7 @@ const DEFAULT_SETTINGS: Partial<SystemSetting> = {
   workingDaysPerWeek: 5,
   autoCheckoutTime: '18:00',
   weeklyHolidays: [WeekDay.SATURDAY, WeekDay.SUNDAY],
+  autoApproveRetailer: false,
 };
 
 @Injectable()
@@ -22,6 +24,21 @@ export class SystemSettingService {
   /** Returns existing settings or creates the default row (no activity log). */
   async ensure(tenantDb: DataSource): Promise<SystemSetting> {
     return this.getOrCreate(tenantDb);
+  }
+
+  /**
+   * Resolves retailer status on create.
+   * When autoApproveRetailer is true, PENDING (or omitted) becomes ACTIVE.
+   */
+  resolveRetailerCreateStatus(
+    requestedStatus: Status | undefined,
+    autoApproveRetailer: boolean,
+  ): Status {
+    const status = requestedStatus ?? Status.PENDING;
+    if (autoApproveRetailer && status === Status.PENDING) {
+      return Status.ACTIVE;
+    }
+    return status;
   }
 
   async get(tenantDb: DataSource, user: any) {
@@ -58,6 +75,10 @@ export class SystemSettingService {
 
     if (dto.autoCheckoutTime !== undefined) {
       settings.autoCheckoutTime = dto.autoCheckoutTime;
+    }
+
+    if (dto.autoApproveRetailer !== undefined) {
+      settings.autoApproveRetailer = dto.autoApproveRetailer;
     }
 
     if (dto.weeklyHolidays !== undefined) {
