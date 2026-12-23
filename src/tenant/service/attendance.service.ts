@@ -327,6 +327,19 @@ export class AttendanceService {
     )[0];
   }
 
+  private isAttendanceExcludedUser(user: {
+    type?: UserType | string | null;
+    role?: { code?: string | null } | null;
+  }): boolean {
+    const type = String(user.type ?? '')
+      .trim()
+      .toUpperCase();
+    const roleCode = String(user.role?.code ?? '')
+      .trim()
+      .toUpperCase();
+    return type === UserType.ADMIN || roleCode === 'SUPER_ADMIN';
+  }
+
   private roundAttendanceRate(value: number): number {
     return Math.round(value * 10) / 10;
   }
@@ -512,10 +525,20 @@ export class AttendanceService {
   ) {
     const targetUser = await tenantDb.getRepository(User).findOne({
       where: { id: dto.userId, isDeleted: false },
-      select: ['id'],
+      relations: ['role'],
+      select: {
+        id: true,
+        type: true,
+        role: { id: true, code: true },
+      },
     });
     if (!targetUser) {
       throw new NotFoundException('User not found');
+    }
+    if (this.isAttendanceExcludedUser(targetUser)) {
+      throw new BadRequestException(
+        'Attendance cannot be marked for this user',
+      );
     }
 
     const attendanceDate = this.parseAttendanceDay(dto.attendanceDate);
@@ -1144,8 +1167,15 @@ export class AttendanceService {
       .getRepository(User)
       .createQueryBuilder('u')
       .leftJoinAndSelect('u.designation', 'designation')
+      .leftJoin('u.role', 'role')
       .where('u."isDeleted" = false')
-      .andWhere('u."isActive" = true');
+      .andWhere('u."isActive" = true')
+      .andWhere('u.type != :excludedAdminType', {
+        excludedAdminType: UserType.ADMIN,
+      })
+      .andWhere('(role.code IS NULL OR role.code != :excludedSuperAdminRole)', {
+        excludedSuperAdminRole: 'SUPER_ADMIN',
+      });
 
     if (filters.designationId) {
       userQb.andWhere('u."designationId" = :designationId', {

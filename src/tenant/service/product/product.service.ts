@@ -633,18 +633,24 @@ export class ProductService {
   
     const productIds = products.map((product) => product.id);
   
-    let result = products as Array<Product & { flavourCount: number; pricingCount: number }>;
+    let result = products as Array<
+      Product & { flavourCount: number; pricingCount: number }
+    >;
   
     if (productIds.length) {
-      const flavourRows = await tenantDb
-        .getRepository(ProductFlavour)
-        .createQueryBuilder('pf')
-        .select('pf.productId', 'productId')
-        .addSelect('COUNT(*)', 'count')
-        .where('pf.productId IN (:...productIds)', { productIds })
-        .groupBy('pf.productId')
-        .getRawMany<{ productId: string; count: string }>();
-  
+      const flavourEntities = await tenantDb.getRepository(ProductFlavour).find({
+        where: { productId: In(productIds) },
+        relations: ['flavour'],
+        select: {
+          id: true,
+          productId: true,
+          flavourId: true,
+          productFlavourSku: true,
+          flavour: { id: true, name: true, sku: true },
+        },
+        order: { createdAt: 'ASC' },
+      });
+
       const pricingRows = await tenantDb
         .getRepository(ProductPricing)
         .createQueryBuilder('pp')
@@ -653,19 +659,26 @@ export class ProductService {
         .where('pp.productId IN (:...productIds)', { productIds })
         .groupBy('pp.productId')
         .getRawMany<{ productId: string; count: string }>();
-  
-      const flavourCountByProductId = new Map(
-        flavourRows.map((row) => [row.productId, Number(row.count)]),
-      );
+
+      const flavoursByProductId = new Map<string, ProductFlavour[]>();
+      for (const flavour of flavourEntities) {
+        const current = flavoursByProductId.get(flavour.productId) ?? [];
+        current.push(flavour);
+        flavoursByProductId.set(flavour.productId, current);
+      }
       const pricingCountByProductId = new Map(
         pricingRows.map((row) => [row.productId, Number(row.count)]),
       );
-  
-      result = products.map((product) => ({
-        ...product,
-        flavourCount: flavourCountByProductId.get(product.id) ?? 0,
-        pricingCount: pricingCountByProductId.get(product.id) ?? 0,
-      }));
+
+      result = products.map((product) => {
+        const flavours = flavoursByProductId.get(product.id) ?? [];
+        return {
+          ...product,
+          flavours,
+          flavourCount: flavours.length,
+          pricingCount: pricingCountByProductId.get(product.id) ?? 0,
+        };
+      });
     }
 
     // total, totalActive, totalInactive, totalCategories
