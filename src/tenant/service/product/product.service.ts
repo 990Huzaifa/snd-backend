@@ -130,6 +130,203 @@ export class ProductService {
       .filter(Boolean);
   }
 
+  private slugifyImportValue(value: string): string {
+    return value
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9\s-]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-');
+  }
+
+  private flavourSkuPrefix(name: string): string {
+    const compact = name.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    if (!compact) {
+      return 'FLV';
+    }
+    return compact.slice(0, 3).padEnd(3, 'X');
+  }
+
+  private async generateFlavourSku(tenantDb: DataSource, name: string): Promise<string> {
+    const prefix = this.flavourSkuPrefix(name);
+    const existing = await tenantDb
+      .getRepository(Flavour)
+      .createQueryBuilder('flavour')
+      .select(['flavour.id', 'flavour.sku'])
+      .where(
+        new Brackets((sub) => {
+          sub
+            .where('flavour.sku = :prefix', { prefix })
+            .orWhere('flavour.sku LIKE :pattern', { pattern: `${prefix}%` });
+        }),
+      )
+      .getMany();
+
+    const used = new Set(
+      existing.map((flavour) => flavour.sku).filter((sku): sku is string => Boolean(sku)),
+    );
+
+    if (!used.has(prefix)) {
+      return prefix;
+    }
+
+    let sequence = 2;
+    while (used.has(`${prefix}${sequence}`)) {
+      sequence += 1;
+    }
+
+    return `${prefix}${sequence}`;
+  }
+
+  private async findOrCreateImportCategory(
+    tenantDb: DataSource,
+    rawValue: string,
+    user: any,
+  ): Promise<ProductCategory> {
+    const value = rawValue.trim();
+    const slug = this.slugifyImportValue(value) || value.toLowerCase();
+    const categoryRepo = tenantDb.getRepository(ProductCategory);
+
+    const existing = await categoryRepo
+      .createQueryBuilder('category')
+      .where('LOWER(category.slug) = LOWER(:slug)', { slug })
+      .orWhere('LOWER(category.slug) = LOWER(:raw)', { raw: value })
+      .orWhere('LOWER(category.name) = LOWER(:raw)', { raw: value })
+      .getOne();
+    if (existing) {
+      return existing;
+    }
+
+    try {
+      return await categoryRepo.save(
+        categoryRepo.create({
+          name: value,
+          slug,
+          createdBy: user.userId,
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof QueryFailedError)) {
+        throw error;
+      }
+      const created = await categoryRepo
+        .createQueryBuilder('category')
+        .where('LOWER(category.slug) = LOWER(:slug)', { slug })
+        .orWhere('LOWER(category.name) = LOWER(:raw)', { raw: value })
+        .getOne();
+      if (created) {
+        return created;
+      }
+      throw error;
+    }
+  }
+
+  private async findOrCreateImportBrand(
+    tenantDb: DataSource,
+    rawValue: string,
+  ): Promise<ProductBrand> {
+    const name = rawValue.trim();
+    const brandRepo = tenantDb.getRepository(ProductBrand);
+    const existing = await brandRepo
+      .createQueryBuilder('brand')
+      .where('LOWER(brand.name) = LOWER(:name)', { name })
+      .getOne();
+    if (existing) {
+      return existing;
+    }
+
+    try {
+      return await brandRepo.save(brandRepo.create({ name }));
+    } catch (error) {
+      if (!(error instanceof QueryFailedError)) {
+        throw error;
+      }
+      const created = await brandRepo
+        .createQueryBuilder('brand')
+        .where('LOWER(brand.name) = LOWER(:name)', { name })
+        .getOne();
+      if (created) {
+        return created;
+      }
+      throw error;
+    }
+  }
+
+  private async findOrCreateImportFlavour(
+    tenantDb: DataSource,
+    rawValue: string,
+  ): Promise<Flavour> {
+    const value = rawValue.trim();
+    const flavourRepo = tenantDb.getRepository(Flavour);
+    const existing = await flavourRepo
+      .createQueryBuilder('flavour')
+      .where('LOWER(flavour.sku) = LOWER(:value)', { value })
+      .orWhere('LOWER(flavour.name) = LOWER(:value)', { value })
+      .getOne();
+    if (existing) {
+      return existing;
+    }
+
+    const sku = await this.generateFlavourSku(tenantDb, value);
+    try {
+      return await flavourRepo.save(flavourRepo.create({ name: value, sku }));
+    } catch (error) {
+      if (!(error instanceof QueryFailedError)) {
+        throw error;
+      }
+      const created = await flavourRepo
+        .createQueryBuilder('flavour')
+        .where('LOWER(flavour.sku) = LOWER(:value)', { value })
+        .orWhere('LOWER(flavour.name) = LOWER(:value)', { value })
+        .orWhere('LOWER(flavour.sku) = LOWER(:sku)', { sku })
+        .getOne();
+      if (created) {
+        return created;
+      }
+      throw error;
+    }
+  }
+
+  private async findOrCreateImportUom(
+    tenantDb: DataSource,
+    rawValue: string,
+  ): Promise<Uom> {
+    const name = rawValue.trim();
+    const uomRepo = tenantDb.getRepository(Uom);
+    const existing = await uomRepo
+      .createQueryBuilder('uom')
+      .where('LOWER(uom.name) = LOWER(:name)', { name })
+      .getOne();
+    if (existing) {
+      return existing;
+    }
+
+    const baseUom = await uomRepo.findOne({ where: { isBase: true } });
+    const makeBase = !baseUom;
+
+    try {
+      return await uomRepo.save(
+        uomRepo.create({
+          name,
+          isBase: makeBase,
+          childUomId: makeBase ? null : baseUom.id,
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof QueryFailedError)) {
+        throw error;
+      }
+      const created = await uomRepo
+        .createQueryBuilder('uom')
+        .where('LOWER(uom.name) = LOWER(:name)', { name })
+        .getOne();
+      if (created) {
+        return created;
+      }
+      throw error;
+    }
+  }
+
   private async ensureCategoryExists(tenantDb: DataSource, categoryId: string) {
     const category = await tenantDb.getRepository(ProductCategory).findOne({
       where: { id: categoryId },
@@ -1056,49 +1253,21 @@ export class ProductService {
       throw new ConflictException(`Company is inactive for code ${row.companyCode}`);
     }
 
-    const category = await tenantDb.getRepository(ProductCategory).findOne({
-      where: { slug: row.categorySlug },
-      select: ['id', 'slug'],
-    });
-    if (!category) {
-      throw new NotFoundException(`Category not found for slug ${row.categorySlug}`);
-    }
+    const category = await this.findOrCreateImportCategory(tenantDb, row.categorySlug, user);
 
     let brandId: string | null = null;
     if (row.brandName) {
-      const brand = await tenantDb.getRepository(ProductBrand).findOne({
-        where: { name: row.brandName },
-        select: ['id', 'name'],
-      });
-      if (!brand) {
-        throw new NotFoundException(`Brand not found for name ${row.brandName}`);
-      }
+      const brand = await this.findOrCreateImportBrand(tenantDb, row.brandName);
       brandId = brand.id;
     }
 
-    const flavours = await tenantDb.getRepository(Flavour).find({
-      where: { sku: In(row.flavourSkus) },
-      select: ['id', 'sku', 'name'],
-    });
-    const flavourBySku = new Map(
-      flavours
-        .filter((flavour) => flavour.sku)
-        .map((flavour) => [flavour.sku!.trim(), flavour]),
-    );
-    const missingFlavourSkus = row.flavourSkus.filter((sku) => !flavourBySku.has(sku));
-    if (missingFlavourSkus.length) {
-      throw new NotFoundException(
-        `Flavour(s) not found for sku: ${missingFlavourSkus.join(', ')}`,
-      );
+    const flavourBySku = new Map<string, Flavour>();
+    for (const flavourKey of row.flavourSkus) {
+      const flavour = await this.findOrCreateImportFlavour(tenantDb, flavourKey);
+      flavourBySku.set(flavourKey, flavour);
     }
 
-    const uom = await tenantDb.getRepository(Uom).findOne({
-      where: { name: row.uomName },
-      select: ['id', 'name'],
-    });
-    if (!uom) {
-      throw new NotFoundException(`UOM not found for name ${row.uomName}`);
-    }
+    const uom = await this.findOrCreateImportUom(tenantDb, row.uomName);
 
     await this.ensureSkuUnique(tenantDb, row.skuCode);
 
