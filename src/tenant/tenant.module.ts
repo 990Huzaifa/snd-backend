@@ -70,6 +70,7 @@ import { RetailerMerchandisingReportController } from './controller/report/retai
 import { SalesmanTrackingReportController } from './controller/report/salesman-tracking-report.controller';
 import { SaleOrderSummaryReportController } from './controller/report/sale-order-summary-report.controller';
 import { ProductSalesReportController } from './controller/report/product-sales-report.controller';
+import { StockReportController } from './controller/report/stock-report.controller';
 import { TenantAuthService } from './service/tenant-auth.service';
 import { ActivityLogService } from './service/activity-log.service';
 import { TenantDesignationService } from './service/tenant-designation.service';
@@ -143,6 +144,7 @@ import { RetailerMerchandisingReportService } from './service/report/retailer-me
 import { SalesmanTrackingReportService } from './service/report/salesman-tracking-report.service';
 import { SaleOrderSummaryReportService } from './service/report/sale-order-summary-report.service';
 import { ProductSalesReportService } from './service/report/product-sales-report.service';
+import { StockReportService } from './service/report/stock-report.service';
 import { DashboardController } from './controller/dashboard.controller';
 import { DashboardService } from './service/dashboard.service';
 
@@ -229,6 +231,7 @@ import { DashboardService } from './service/dashboard.service';
     SalesmanTrackingReportController,
     SaleOrderSummaryReportController,
     ProductSalesReportController,
+    StockReportController,
     DashboardController,
   ],
   providers: [
@@ -300,6 +303,7 @@ import { DashboardService } from './service/dashboard.service';
     SalesmanTrackingReportService,
     SaleOrderSummaryReportService,
     ProductSalesReportService,
+    StockReportService,
     DashboardService,
   ],
 })

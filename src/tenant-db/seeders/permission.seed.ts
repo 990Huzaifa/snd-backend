@@ -93,6 +93,10 @@ export const TENANT_PERMISSIONS = [
     code: 'VIEW_PRODUCT_SALES_REPORT',
     name: 'View Product Sales Report',
   },
+  {
+    code: 'VIEW_STOCK_REPORT',
+    name: 'View Stock Report',
+  },
   { code: 'VIEW_DASHBOARD', name: 'View Dashboard' },
   { code: 'VIEW_SYSTEM_SETTING', name: 'View System Setting' },
 
