@@ -1,4 +1,4 @@
-import { IsDateString, IsEnum, IsOptional, IsUUID } from 'class-validator';
+import { IsDateString, IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
 
 export enum StockReportView {
   DETAIL = 'DETAIL',
@@ -16,7 +16,7 @@ export class StockReportDto {
   distributorId: string;
 
   @IsOptional()
-  @IsUUID()
+  @IsString()
   cityId?: string;
 
   @IsOptional()

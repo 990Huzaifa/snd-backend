@@ -102,7 +102,7 @@ export class AuthService {
         // 5) send email
         const res = await this.mailService.sendEmail(
             customer.email,
-            'Verification Email - Salevince Customer Account',
+            'Verification Email - SalesVince Customer Account',
             bodyHtml,
             'noreply@salesvince.com',
         );
@@ -177,7 +177,7 @@ export class AuthService {
         // 5) send email
         const res = await this.mailService.sendEmail(
             customer.email,
-            'Verification Email - Salevince Customer Account',
+            'Verification Email - SalesVince Customer Account',
             bodyHtml,
             'noreply@salesvince.com',
         );
