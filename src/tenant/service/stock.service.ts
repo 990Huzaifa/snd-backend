@@ -221,15 +221,22 @@ export class StockService {
       });
 
       if (!balance) {
-        throw new BadRequestException('No stock balance found to fulfill');
+        throw new BadRequestException('Insufficient stock to fulfill');
       }
 
-      if (balance.quantityReserved < item.quantity) {
-        throw new BadRequestException('Insufficient reserved stock to fulfill');
+      if (balance.quantityReserved >= item.quantity) {
+        balance.quantityReserved -= item.quantity;
+        balance.quantityOnHand -= item.quantity;
+      } else if (
+        balance.quantityAvailable >= item.quantity &&
+        balance.quantityOnHand >= item.quantity
+      ) {
+        balance.quantityAvailable -= item.quantity;
+        balance.quantityOnHand -= item.quantity;
+      } else {
+        throw new BadRequestException('Insufficient stock to fulfill');
       }
 
-      balance.quantityReserved -= item.quantity;
-      balance.quantityOnHand -= item.quantity;
       await balanceRepo.save(balance);
 
       await this.recordMovement(manager, {
