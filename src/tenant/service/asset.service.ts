@@ -231,6 +231,31 @@ export class AssetService {
         return { results };
     }
 
+    async getViewUrl(tenantDb: DataSource, assetId: string) {
+        const asset = await tenantDb.getRepository(Asset).findOne({
+            where: { id: assetId },
+        });
+
+        if (!asset || asset.deletedAt) {
+            throw new NotFoundException(`Asset ${assetId} not found`);
+        }
+
+        if (asset.status !== AssetStatus.APPROVED) {
+            throw new BadRequestException(`Asset ${assetId} is not available`);
+        }
+
+        const expiresInSeconds = 15 * 60;
+        const url = await this.s3Service.getPresignedGetObjectUrl(
+            asset.s3Key,
+            expiresInSeconds,
+        );
+
+        return {
+            url,
+            expiresAt: new Date(Date.now() + expiresInSeconds * 1000).toISOString(),
+        };
+    }
+
     private sanitizeOriginalFileName(name: string): string {
         const base = basename(name).trim();
         return base.length > 0 ? base.slice(0, 512) : 'unnamed';

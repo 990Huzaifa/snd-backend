@@ -4,6 +4,7 @@ export enum AssetPurpose {
     RETAILER_IMAGE = 'RETAILER_IMAGE',
     SHOP_VISIT_IMAGE = 'SHOP_VISIT_IMAGE',
     SHOP_MERCHANDISE_IMAGE = 'SHOP_MERCHANDISE_IMAGE',
+    BUSINESS_LOGO = 'BUSINESS_LOGO',
 }
 
 export enum AssetEntityType {
@@ -12,6 +13,7 @@ export enum AssetEntityType {
     RETAILER = 'RETAILER',
     SHOP_VISIT = 'SHOP_VISIT',
     SHOP_MERCHANDISE = 'SHOP_MERCHANDISE',
+    BUSINESS = 'BUSINESS',
 }
 
 export const ASSET_RULES = {
@@ -53,5 +55,13 @@ export const ASSET_RULES = {
         maxSizeBytes: 5 * 1024 * 1024,
         maxFiles: 10,
         folder: 'shop-merchandise/images',
+    },
+
+    [AssetPurpose.BUSINESS_LOGO]: {
+        allowedEntityTypes: [AssetEntityType.BUSINESS],
+        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+        maxSizeBytes: 2 * 1024 * 1024,
+        maxFiles: 1,
+        folder: 'business/logo',
     },
 } as const;

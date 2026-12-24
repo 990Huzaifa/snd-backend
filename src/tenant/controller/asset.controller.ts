@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { DataSource } from 'typeorm';
 import { TenantJwtAuthGuard } from 'src/auth/tenant-jwt-auth.guard';
@@ -55,5 +55,13 @@ export class AssetController {
             dto,
             req.user,
         );
+    }
+
+    @Get(':assetId/view-url')
+    getViewUrl(
+        @TenantConnection() tenantDb: DataSource,
+        @Param('assetId') assetId: string,
+    ) {
+        return this.assetService.getViewUrl(tenantDb, assetId);
     }
 }

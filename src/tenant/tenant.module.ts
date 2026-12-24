@@ -29,6 +29,7 @@ import { ProductController } from './controller/product.controller';
 import { PjpController } from './controller/pjp.controller';
 import { RegionController } from './controller/region.controller';
 import { SystemSettingController } from './controller/system-setting.controller';
+import { BusinessSettingController } from './controller/business-setting.controller';
 import { RouteController } from './controller/route.controller';
 import { TenantRoleController } from './controller/tenant-role.controller';
 import { TenantUserController } from './controller/tenant-user.controller';
@@ -84,6 +85,7 @@ import { ProductService } from './service/product/product.service';
 import { PjpService } from './service/pjp.service';
 import { RegionService } from './service/region.service';
 import { SystemSettingService } from './service/system-setting.service';
+import { BusinessSettingService } from './service/business-setting.service';
 import { RouteService } from './service/route.service';
 import { TenantRoleService } from './service/tenant-role.service';
 import { UserService } from './service/user.service';
@@ -188,6 +190,7 @@ import { DashboardService } from './service/dashboard.service';
     PjpController,
     RegionController,
     SystemSettingController,
+    BusinessSettingController,
     RouteController,
     UomController,
     TenantJobController,
@@ -250,6 +253,7 @@ import { DashboardService } from './service/dashboard.service';
     PjpService,
     RegionService,
     SystemSettingService,
+    BusinessSettingService,
     RouteService,
     UomService,
     TenantUtilityService,
