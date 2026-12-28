@@ -210,6 +210,7 @@ export class RetailerService {
         longitude: this.normalize(dto.longitude),
         maxRadius: this.normalize(dto.maxRadius),
         locationLock: dto.locationLock ?? true,
+        saleTax: dto.saleTax ?? false,
         creditLimit: this.normalize(dto.creditLimit),
         class: dto.class,
         status,
@@ -487,6 +488,7 @@ export class RetailerService {
       if (dto.longitude !== undefined) retailer.longitude = this.normalize(dto.longitude);
       if (dto.maxRadius !== undefined) retailer.maxRadius = this.normalize(dto.maxRadius);
       if (dto.locationLock !== undefined) retailer.locationLock = dto.locationLock;
+      if (dto.saleTax !== undefined) retailer.saleTax = dto.saleTax;
       if (dto.creditLimit !== undefined) {
         retailer.creditLimit = this.normalize(dto.creditLimit);
       }
@@ -767,6 +769,7 @@ export class RetailerService {
             longitude: RETAILER_IMPORT_FALLBACK_LONGITUDE,
             maxRadius: RETAILER_IMPORT_DEFAULT_RADIUS,
             locationLock: false,
+            saleTax: false,
             creditLimit: '0',
             class: RetailerClass.A,
             status: Status.ACTIVE,

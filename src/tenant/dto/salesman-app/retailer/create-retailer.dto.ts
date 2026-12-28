@@ -55,6 +55,10 @@ export class CreateRetailerShopDto {
     @IsBoolean()
     locationLock?: boolean;
 
+    @IsOptional()
+    @IsBoolean()
+    saleTax?: boolean;
+
     @IsEnum(RetailerClass)
     class: RetailerClass;
 

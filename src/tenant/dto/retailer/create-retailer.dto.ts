@@ -66,6 +66,10 @@ export class CreateRetailerDto {
   @IsBoolean()
   locationLock?: boolean;
 
+  @IsOptional()
+  @IsBoolean()
+  saleTax?: boolean;
+
   @IsString()
   creditLimit: string;
 

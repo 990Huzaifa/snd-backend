@@ -72,6 +72,10 @@ export class UpdateRetailerDto {
   locationLock?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  saleTax?: boolean;
+
+  @IsOptional()
   @IsString()
   creditLimit?: string;
 

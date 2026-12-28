@@ -112,6 +112,9 @@ export class Retailer {
     @Column({ default: true })
     locationLock: boolean;
 
+    @Column({ default: false })
+    saleTax: boolean;
+
     @Column()
     creditLimit: string;
 

@@ -67,6 +67,10 @@ export class UpdateRetailerShopDto {
   locationLock?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  saleTax?: boolean;
+
+  @IsOptional()
   @IsEnum(RetailerClass)
   class?: RetailerClass;
 
