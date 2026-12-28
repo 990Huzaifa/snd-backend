@@ -26,6 +26,9 @@ export class Route {
     @Column()
     name: string;
 
+    @Column({ unique: true })
+    code: string;
+
     @CreateDateColumn()
     createdAt: Date;
 

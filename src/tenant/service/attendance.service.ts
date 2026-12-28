@@ -2,14 +2,18 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, IsNull, Not, Repository } from 'typeorm';
 import {
   isWithinRadiusKm,
   parseGeoCoordinate,
   parseMaxRadiusKm,
 } from 'src/common/geo/geo.util';
+import { Tenant } from 'src/master-db/entities/tenant.entity';
 import { Distributor } from 'src/tenant-db/entities/distributor.entity';
 import {
   Attendence,
@@ -20,6 +24,7 @@ import {
   WeekDay,
 } from 'src/tenant-db/entities/system-setting.entity';
 import { User, UserType } from 'src/tenant-db/entities/user.entity';
+import { TenantConnectionManager } from 'src/tenant-db/services/tenant-connection-manager.service';
 import { ActivityLogService } from './activity-log.service';
 import { SystemSettingService } from './system-setting.service';
 import { AppAttendanceOverviewDto } from '../dto/attendance/app-attendance-overview.dto';
@@ -64,9 +69,15 @@ type AttendanceGeofence = {
 
 @Injectable()
 export class AttendanceService {
+  private readonly logger = new Logger(AttendanceService.name);
+  private autoCheckoutRunning = false;
+
   constructor(
     private readonly activityLogService: ActivityLogService,
     private readonly systemSettingService: SystemSettingService,
+    private readonly tenantConnectionManager: TenantConnectionManager,
+    @InjectRepository(Tenant)
+    private readonly tenantRepo: Repository<Tenant>,
   ) {}
 
   private normalizePage(value?: number): number {
@@ -112,6 +123,37 @@ export class AttendanceService {
     const d = new Date(date);
     d.setHours(0, 0, 0, 0);
     return d;
+  }
+
+  private parseAutoCheckoutTime(value?: string | null): { hours: number; minutes: number } {
+    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec((value ?? '').trim());
+    if (!match) {
+      return { hours: 18, minutes: 0 };
+    }
+    return { hours: Number(match[1]), minutes: Number(match[2]) };
+  }
+
+  private buildAutoCheckoutAt(
+    attendenceDate: Date,
+    autoCheckoutTime: string,
+  ): Date {
+    const { hours, minutes } = this.parseAutoCheckoutTime(autoCheckoutTime);
+    const checkoutAt = this.startOfDay(attendenceDate);
+    checkoutAt.setHours(hours, minutes, 0, 0);
+    return checkoutAt;
+  }
+
+  private resolveAutoCheckoutTime(
+    attendance: Attendence,
+    scheduledAt: Date,
+    now: Date,
+  ): Date {
+    if (attendance.checkInTime && attendance.checkInTime.getTime() > scheduledAt.getTime()) {
+      return now.getTime() < attendance.checkInTime.getTime()
+        ? attendance.checkInTime
+        : now;
+    }
+    return scheduledAt;
   }
 
   private endOfDay(date: Date): Date {
@@ -935,6 +977,126 @@ export class AttendanceService {
       result: rows,
       meta: { total, page, limit },
     };
+  }
+
+  @Cron(CronExpression.EVERY_MINUTE)
+  async autoCheckoutOpenAttendancesCron() {
+    if (this.autoCheckoutRunning) {
+      return;
+    }
+
+    this.autoCheckoutRunning = true;
+    try {
+      const tenants = await this.tenantRepo.find({
+        where: { isActive: true },
+        select: { id: true, code: true },
+      });
+
+      for (const tenant of tenants) {
+        try {
+          const tenantDb = await this.tenantConnectionManager.getConnection(tenant.id);
+          await this.autoCheckoutOpenAttendances(tenantDb);
+        } catch (error) {
+          this.logger.error(
+            `Attendance auto checkout failed for tenant ${tenant.code}`,
+            error instanceof Error ? error.stack : undefined,
+          );
+        }
+      }
+    } finally {
+      this.autoCheckoutRunning = false;
+    }
+  }
+
+  async autoCheckoutOpenAttendances(tenantDb: DataSource) {
+    const settings = await this.systemSettingService.ensure(tenantDb);
+    const autoCheckoutTime = settings.autoCheckoutTime || '18:00';
+    const now = new Date();
+
+    const openRecords = await tenantDb.getRepository(Attendence).find({
+      where: {
+        checkInTime: Not(IsNull()),
+        checkOutTime: IsNull(),
+      },
+    });
+
+    for (const attendance of openRecords) {
+      const scheduledAt = this.buildAutoCheckoutAt(
+        attendance.attendenceDate,
+        autoCheckoutTime,
+      );
+      if (now.getTime() < scheduledAt.getTime()) {
+        continue;
+      }
+
+      try {
+        await this.applyAutoCheckout(
+          tenantDb,
+          attendance,
+          this.resolveAutoCheckoutTime(attendance, scheduledAt, now),
+          autoCheckoutTime,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Attendance auto checkout failed for record ${attendance.id}`,
+          error instanceof Error ? error.stack : undefined,
+        );
+      }
+    }
+  }
+
+  private async applyAutoCheckout(
+    tenantDb: DataSource,
+    attendance: Attendence,
+    checkOutTime: Date,
+    autoCheckoutTime: string,
+  ) {
+    if (attendance.checkOutTime || !attendance.checkInTime) {
+      return;
+    }
+
+    if (checkOutTime.getTime() < attendance.checkInTime.getTime()) {
+      checkOutTime = attendance.checkInTime;
+    }
+
+    const lastLog = await tenantDb.getRepository(TrackingLog).findOne({
+      where: { attendenceId: attendance.id },
+      order: { logTime: 'DESC' },
+    });
+
+    const checkOutLatitude =
+      lastLog?.latitude ?? attendance.checkInLatitude ?? null;
+    const checkOutLongitude =
+      lastLog?.longitude ?? attendance.checkInLongitude ?? null;
+
+    attendance.checkOutTime = checkOutTime;
+    attendance.checkOutLocation = attendance.checkInLocation ?? null;
+    attendance.checkOutLatitude = checkOutLatitude;
+    attendance.checkOutLongitude = checkOutLongitude;
+
+    await tenantDb.getRepository(Attendence).save(attendance);
+
+    if (checkOutLatitude != null && checkOutLongitude != null) {
+      await tenantDb.getRepository(TrackingLog).save(
+        tenantDb.getRepository(TrackingLog).create({
+          userId: attendance.userId,
+          attendenceId: attendance.id,
+          latitude: checkOutLatitude,
+          longitude: checkOutLongitude,
+          logTime: checkOutTime,
+        }),
+      );
+    }
+
+    await this.activityLogService.recordSystemActivity(tenantDb, 'ATTENDANCE_AUTO_CHECKED_OUT', {
+      description: 'Attendance auto checked out',
+      metadata: {
+        attendanceId: attendance.id,
+        userId: attendance.userId,
+        autoCheckoutTime,
+        checkOutTime: checkOutTime.toISOString(),
+      },
+    });
   }
 
   async viewAttendance(

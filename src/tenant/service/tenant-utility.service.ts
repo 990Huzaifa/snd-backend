@@ -264,6 +264,7 @@ export class TenantUtilityService {
       select: {
         id: true,
         name: true,
+        code: true,
         area: {
           id: true,
           name: true,

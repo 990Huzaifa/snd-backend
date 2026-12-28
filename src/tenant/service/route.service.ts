@@ -19,6 +19,36 @@ export class RouteService {
     return value.trim();
   }
 
+  private formatRouteCode(value: number) {
+    return `R${String(value).padStart(4, '0')}`;
+  }
+
+  private async nextRouteCode(tenantDb: DataSource): Promise<string> {
+    try {
+      const rows = await tenantDb.query(
+        `SELECT nextval('route_code_seq') AS n`,
+      );
+      const next = Number(rows?.[0]?.n);
+      if (Number.isFinite(next) && next > 0) {
+        return this.formatRouteCode(next);
+      }
+    } catch {
+      // Fall back when the sequence is not available yet.
+    }
+
+    const row = await tenantDb
+      .getRepository(Route)
+      .createQueryBuilder('route')
+      .select(
+        `MAX(CAST(SUBSTRING(route.code FROM 2) AS INTEGER))`,
+        'max',
+      )
+      .where(`route.code ~ '^R[0-9]+$'`)
+      .getRawOne<{ max: string | number | null }>();
+
+    return this.formatRouteCode(Number(row?.max ?? 0) + 1);
+  }
+
   private async validateRefs(
     tenantDb: DataSource,
     areaId?: string,
@@ -70,13 +100,30 @@ export class RouteService {
       );
     }
 
-    const createdRoute = await routeRepo.save(
-      routeRepo.create({
-        areaId: area!.id,
-        distributorId: distributor!.id,
-        name: normalizedName,
-      }),
-    );
+    let createdRoute: Route | null = null;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        createdRoute = await routeRepo.save(
+          routeRepo.create({
+            areaId: area!.id,
+            distributorId: distributor!.id,
+            name: normalizedName,
+            code: await this.nextRouteCode(tenantDb),
+          }),
+        );
+        break;
+      } catch (error) {
+        const code = (error as { code?: string; driverError?: { code?: string } })
+          ?.code ?? (error as { driverError?: { code?: string } })?.driverError?.code;
+        if (code !== '23505' || attempt === 4) {
+          throw error;
+        }
+      }
+    }
+
+    if (!createdRoute) {
+      throw new ConflictException('Could not allocate a unique route code');
+    }
 
     await this.activityLogService.recordActivityLog(tenantDb, {
       actorId: user.userId,
@@ -111,6 +158,7 @@ export class RouteService {
         new Brackets((subQuery) => {
           subQuery
             .where('route.name LIKE :search', { search: `%${normalizedSearch}%` })
+            .orWhere('route.code LIKE :search', { search: `%${normalizedSearch}%` })
             .orWhere('area.name LIKE :search', { search: `%${normalizedSearch}%` })
             .orWhere('distributor.name LIKE :search', {
               search: `%${normalizedSearch}%`,
