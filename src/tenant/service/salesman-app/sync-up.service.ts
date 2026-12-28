@@ -21,6 +21,11 @@ import {
     CreateRetailerShopDto,
 } from '../../dto/salesman-app/retailer/create-retailer.dto';
 import {
+    BulkUpdateRetailerDto,
+    SALESMAN_RETAILER_EDIT_SYNC_MAX,
+    UpdateRetailerShopDto,
+} from '../../dto/salesman-app/retailer/update-retailer.dto';
+import {
     BulkCreateSaleOrderDto,
     SALESMAN_SALE_ORDER_SYNC_MAX,
 } from '../../dto/salesman-app/saleorder/bulk-create-saleorder.dto';
@@ -78,6 +83,12 @@ type ShopImagePayload = {
 type RetailerSyncRow = {
     row: number;
     shop: CreateRetailerShopDto;
+    image?: ShopImagePayload;
+};
+
+type RetailerEditSyncRow = {
+    row: number;
+    shop: UpdateRetailerShopDto;
     image?: ShopImagePayload;
 };
 
@@ -592,6 +603,293 @@ export class SalesmanSyncUpService {
 
         return {
             message: 'Retailer sync started',
+            jobId: job.id,
+            status: job.status,
+            totalRows: job.totalRows,
+        };
+    }
+
+    private buildRetailerEditSyncRows(
+        dto: BulkUpdateRetailerDto,
+        imagesByIndex: Map<number, ShopImagePayload>,
+    ): RetailerEditSyncRow[] {
+        return dto.shops.map((shop, index) => ({
+            row: index + 1,
+            shop,
+            image: imagesByIndex.get(index),
+        }));
+    }
+
+    private retailerEditRowLabel(shop: UpdateRetailerShopDto, row: number): string {
+        return this.normalizeOptional(shop.shopName) ?? shop.id ?? `Row ${row}`;
+    }
+
+    private locationFieldsChanged(
+        retailer: Retailer,
+        shop: UpdateRetailerShopDto,
+    ): boolean {
+        const nextLatitude = shop.latitude !== undefined ? this.normalize(shop.latitude) : retailer.latitude;
+        const nextLongitude =
+            shop.longitude !== undefined ? this.normalize(shop.longitude) : retailer.longitude;
+        const nextTitle =
+            shop.locationTitle !== undefined
+                ? this.normalizeOptional(shop.locationTitle)
+                : retailer.locationTitle;
+
+        return (
+            nextLatitude !== retailer.latitude ||
+            nextLongitude !== retailer.longitude ||
+            nextTitle !== retailer.locationTitle
+        );
+    }
+
+    private async applyRetailerEdit(
+        tenantDb: DataSource,
+        row: RetailerEditSyncRow,
+        tenantCode: string,
+    ): Promise<Retailer> {
+        const retailerRepo = tenantDb.getRepository(Retailer);
+        const retailer = await retailerRepo.findOne({ where: { id: row.shop.id } });
+        if (!retailer) {
+            throw new NotFoundException('Retailer not found');
+        }
+
+        if (row.shop.routeId !== undefined) {
+            const route = await tenantDb.getRepository(Route).findOne({
+                where: { id: row.shop.routeId },
+                select: ['id'],
+            });
+            if (!route) {
+                throw new NotFoundException('Route not found');
+            }
+            retailer.routeId = row.shop.routeId;
+        }
+
+        if (row.shop.retailerCategoryId !== undefined) {
+            const category = await tenantDb.getRepository(RetailerCategory).findOne({
+                where: { id: row.shop.retailerCategoryId },
+                select: ['id'],
+            });
+            if (!category) {
+                throw new NotFoundException('Retailer category not found');
+            }
+            retailer.retailerCategoryId = row.shop.retailerCategoryId;
+        }
+
+        if (row.shop.retailerChannelId !== undefined) {
+            const channel = await tenantDb.getRepository(RetailerChannel).findOne({
+                where: { id: row.shop.retailerChannelId },
+                select: ['id'],
+            });
+            if (!channel) {
+                throw new NotFoundException('Retailer channel not found');
+            }
+            retailer.retailerChannelId = row.shop.retailerChannelId;
+        }
+
+        const nextLocationLock = row.shop.locationLock ?? retailer.locationLock;
+        if (retailer.locationLock && nextLocationLock && this.locationFieldsChanged(retailer, row.shop)) {
+            throw new BadRequestException('Retailer location is locked');
+        }
+
+        if (row.shop.shopName !== undefined) retailer.shopName = this.normalize(row.shop.shopName);
+        if (row.shop.ownerName !== undefined) retailer.ownerName = this.normalize(row.shop.ownerName);
+        if (row.shop.phone !== undefined) retailer.phone = this.normalizeOptional(row.shop.phone);
+        if (row.shop.CNIC !== undefined) retailer.CNIC = this.normalizeOptional(row.shop.CNIC);
+        if (row.shop.STRN !== undefined) retailer.STRN = this.normalizeOptional(row.shop.STRN);
+        if (row.shop.NTN !== undefined) retailer.NTN = this.normalizeOptional(row.shop.NTN);
+        if (row.shop.address !== undefined) retailer.address = this.normalize(row.shop.address);
+        if (row.shop.locationTitle !== undefined) {
+            retailer.locationTitle = this.normalizeOptional(row.shop.locationTitle);
+        }
+        if (row.shop.latitude !== undefined) retailer.latitude = this.normalize(row.shop.latitude);
+        if (row.shop.longitude !== undefined) retailer.longitude = this.normalize(row.shop.longitude);
+        if (row.shop.locationLock !== undefined) retailer.locationLock = row.shop.locationLock;
+        if (row.shop.class !== undefined) retailer.class = row.shop.class;
+        if (row.shop.status !== undefined) retailer.status = row.shop.status;
+
+        if (row.image) {
+            retailer.image = await this.uploadRetailerImage(tenantCode, retailer.id, row.image);
+        } else if (row.shop.image !== undefined) {
+            retailer.image = this.normalizeOptional(row.shop.image);
+        }
+
+        return retailerRepo.save(retailer);
+    }
+
+    private async notifyRetailerEditSyncCompletion(
+        tenantDb: DataSource,
+        job: TenantJob,
+        user: { userId: string },
+        tenantCode: string,
+        status: 'completed' | 'failed',
+    ) {
+        const title =
+            status === 'completed'
+                ? 'Retailer edit sync completed'
+                : 'Retailer edit sync failed';
+        const message =
+            status === 'completed'
+                ? `Sync finished. Updated: ${job.inserted}, Failed: ${job.failed}, Total: ${job.totalRows}`
+                : 'Retailer edit sync failed. Please review sync logs.';
+
+        await this.notificationService.createNotification(
+            tenantDb,
+            {
+                userId: user.userId,
+                title,
+                message,
+                type: 'salesman_retailer_edit_sync',
+            },
+            tenantCode,
+            {
+                job: {
+                    id: job.id,
+                    jobType: job.jobType,
+                    status,
+                    fileName: job.fileName,
+                    totalRows: job.totalRows,
+                    inserted: job.inserted,
+                    failed: job.failed,
+                    completedAt: job.completedAt,
+                    logs: job.logs,
+                },
+            },
+        );
+    }
+
+    private async processEditRetailersJob(
+        tenantDb: DataSource,
+        jobId: string,
+        rows: RetailerEditSyncRow[],
+        user: { userId: string },
+        tenantCode: string,
+    ) {
+        this.tenantJobService.startJob(jobId);
+
+        for (const row of rows) {
+            const shopLabel = this.retailerEditRowLabel(row.shop, row.row);
+
+            try {
+                const updated = await this.applyRetailerEdit(tenantDb, row, tenantCode);
+                this.tenantJobService.appendLog(jobId, {
+                    row: row.row,
+                    name: updated.shopName || shopLabel,
+                    status: 'success',
+                    metadata: { retailerId: updated.id },
+                });
+            } catch (error) {
+                this.tenantJobService.appendLog(jobId, {
+                    row: row.row,
+                    name: shopLabel,
+                    status: 'error',
+                    error: error instanceof Error ? error.message : 'Unknown error',
+                });
+            }
+        }
+
+        const completedJob = this.tenantJobService.completeJob(jobId);
+
+        await this.activityLogService.recordActivityLog(tenantDb, {
+            actorId: user.userId,
+            action: 'TENANT_JOB_COMPLETED',
+            description: `Salesman retailer edit sync completed for ${completedJob.fileName}`,
+            metadata: {
+                jobId: completedJob.id,
+                jobType: completedJob.jobType,
+                fileName: completedJob.fileName,
+                totalRows: completedJob.totalRows,
+                inserted: completedJob.inserted,
+                failed: completedJob.failed,
+            },
+        });
+
+        await this.notifyRetailerEditSyncCompletion(
+            tenantDb,
+            completedJob,
+            user,
+            tenantCode,
+            'completed',
+        );
+    }
+
+    async editRetailers(
+        tenantDb: DataSource,
+        dto: BulkUpdateRetailerDto,
+        files: Express.Multer.File[] | undefined,
+        user: { userId: string },
+        tenantCode: string,
+    ) {
+        if (!dto.shops?.length) {
+            throw new BadRequestException('At least one shop is required');
+        }
+
+        if (dto.shops.length > SALESMAN_RETAILER_EDIT_SYNC_MAX) {
+            throw new BadRequestException(
+                `At most ${SALESMAN_RETAILER_EDIT_SYNC_MAX} shops are allowed per edit sync`,
+            );
+        }
+
+        const imagesByIndex = this.extractShopImages(files, dto.shops.length);
+        const rows = this.buildRetailerEditSyncRows(dto, imagesByIndex);
+        const fileName = `salesman-retailer-edit-sync-${new Date().toISOString()}`;
+
+        const job = this.tenantJobService.createJob({
+            tenantCode,
+            jobType: 'SALESMAN_RETAILER_EDIT_SYNC',
+            fileName,
+            createdBy: user.userId,
+            totalRows: rows.length,
+        });
+
+        await this.activityLogService.recordActivityLog(tenantDb, {
+            actorId: user.userId,
+            action: 'TENANT_JOB_STARTED',
+            description: `Salesman retailer edit sync started (${rows.length} shops)`,
+            metadata: {
+                jobId: job.id,
+                jobType: job.jobType,
+                fileName,
+                totalRows: rows.length,
+            },
+        });
+
+        void this.processEditRetailersJob(tenantDb, job.id, rows, user, tenantCode).catch(
+            async (error) => {
+                this.tenantJobService.failJob(job.id);
+                this.tenantJobService.appendLog(job.id, {
+                    row: 0,
+                    name: '',
+                    status: 'error',
+                    error: error instanceof Error ? error.message : 'Unknown processing failure',
+                });
+
+                const failedJob = this.tenantJobService.getJobById(job.id, tenantCode, user.userId);
+
+                await this.activityLogService.recordActivityLog(tenantDb, {
+                    actorId: user.userId,
+                    action: 'TENANT_JOB_FAILED',
+                    description: 'Salesman retailer edit sync failed',
+                    metadata: {
+                        jobId: job.id,
+                        jobType: job.jobType,
+                        fileName,
+                        error: error instanceof Error ? error.message : String(error),
+                    },
+                });
+
+                await this.notifyRetailerEditSyncCompletion(
+                    tenantDb,
+                    failedJob,
+                    user,
+                    tenantCode,
+                    'failed',
+                );
+            },
+        );
+
+        return {
+            message: 'Retailer edit sync started',
             jobId: job.id,
             status: job.status,
             totalRows: job.totalRows,

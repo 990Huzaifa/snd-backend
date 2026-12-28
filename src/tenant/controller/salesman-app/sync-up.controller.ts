@@ -23,6 +23,7 @@ import {
 import { salesmanRetailerImageMulterOptions } from '../../config/salesman-retailer-image.multer';
 import { salesmanSaleVoucherSyncMulterOptions } from '../../config/salesman-sale-voucher-sync.multer';
 import { BulkCreateRetailerDto } from '../../dto/salesman-app/retailer/create-retailer.dto';
+import { BulkUpdateRetailerDto } from '../../dto/salesman-app/retailer/update-retailer.dto';
 import { BulkCreateSaleOrderDto } from '../../dto/salesman-app/saleorder/bulk-create-saleorder.dto';
 import { BulkEditSaleOrderDto } from '../../dto/salesman-app/saleorder/bulk-edit-saleorder.dto';
 import { BulkCreateSaleVoucherDto } from '../../dto/salesman-app/sale-voucher/bulk-create-sale-voucher.dto';
@@ -52,6 +53,25 @@ export class SalesmanSyncUpController {
         @Req() req: Request,
     ) {
         return this.syncUpService.createRetailers(
+            tenantDb,
+            dto,
+            files,
+            req.user as { userId: string },
+            tenantCode,
+        );
+    }
+
+    @Put('retailers')
+    @RequirePermissions('SALESMAN_SYNC_UP')
+    @UseInterceptors(AnyFilesInterceptor(salesmanRetailerImageMulterOptions))
+    editRetailers(
+        @TenantConnection() tenantDb: DataSource,
+        @TenantCode() tenantCode: string,
+        @Body() dto: BulkUpdateRetailerDto,
+        @UploadedFiles() files: Express.Multer.File[] | undefined,
+        @Req() req: Request,
+    ) {
+        return this.syncUpService.editRetailers(
             tenantDb,
             dto,
             files,

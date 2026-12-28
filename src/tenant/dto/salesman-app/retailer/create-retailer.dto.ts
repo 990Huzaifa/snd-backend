@@ -72,7 +72,7 @@ export class CreateRetailerShopDto {
     retailerChannelId: string;
 }
 
-function parseShopsField(value: unknown): unknown {
+export function parseShopsField(value: unknown): unknown {
     if (typeof value === 'string') {
         const parsed = JSON.parse(value) as unknown;
         if (Array.isArray(parsed)) {
