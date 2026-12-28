@@ -22,6 +22,7 @@ import {
   RetailerVisit,
   RetailerVisitStatus,
 } from 'src/tenant-db/entities/retailer.entity';
+import { User } from 'src/tenant-db/entities/user.entity';
 import { ActivityLogService } from '../activity-log.service';
 import { NotificationService } from '../notification.service';
 import { TenantJob, TenantJobService } from '../tenant-job.service';
@@ -803,6 +804,11 @@ export class RetailerVisitService {
       select: ['id', 'shopName', 'latitude', 'longitude', 'maxRadius'],
     });
     const retailerById = new Map(retailers.map((retailer) => [retailer.id, retailer]));
+    const checkInUser = await tenantDb.getRepository(User).findOne({
+      where: { id: user.userId },
+      select: ['id', 'allowRetailerCheckin'],
+    });
+    const skipRetailerBoundary = Boolean(checkInUser?.allowRetailerCheckin);
 
     const todayAttendedRetailerIds = await this.findTodayAttendancesForRetailers(
       tenantDb,
@@ -844,19 +850,21 @@ export class RetailerVisitService {
         continue;
       }
 
-      const areaResult = this.isWithinRetailerArea(
-        row.checkIn.checkInLatitude,
-        row.checkIn.checkInLongitude,
-        retailer,
-      );
-      if (areaResult.ok === false) {
-        this.tenantJobService.appendLog(jobId, {
-          row: row.row,
-          name: label,
-          status: 'error',
-          error: areaResult.error,
-        });
-        continue;
+      if (!skipRetailerBoundary) {
+        const areaResult = this.isWithinRetailerArea(
+          row.checkIn.checkInLatitude,
+          row.checkIn.checkInLongitude,
+          retailer,
+        );
+        if (areaResult.ok === false) {
+          this.tenantJobService.appendLog(jobId, {
+            row: row.row,
+            name: label,
+            status: 'error',
+            error: areaResult.error,
+          });
+          continue;
+        }
       }
 
       batchRetailerIds.add(row.checkIn.retailerId);

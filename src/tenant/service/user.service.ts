@@ -384,6 +384,7 @@ export class UserService {
       fcmToken: dto.fcmToken ?? null,
       isActive: dto.isActive ?? false,
       isDeleted: false,
+      allowRetailerCheckin: dto.allowRetailerCheckin ?? false,
     });
 
     const createdUser = await userRepo.save(user);
@@ -499,6 +500,9 @@ export class UserService {
     if (dto.countryId !== undefined) user.countryId = dto.countryId?.trim() || null;
     if (dto.stateId !== undefined) user.stateId = dto.stateId?.trim() || null;
     if (dto.cityId !== undefined) user.cityId = dto.cityId?.trim() || null;
+    if (dto.allowRetailerCheckin !== undefined) {
+      user.allowRetailerCheckin = dto.allowRetailerCheckin;
+    }
 
     if (dto.password !== undefined && dto.password.trim()) {
       user.password = await bcrypt.hash(dto.password.trim(), 10);

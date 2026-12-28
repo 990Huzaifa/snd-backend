@@ -1,5 +1,6 @@
 import {
   IsArray,
+  IsBoolean,
   IsEmail,
   IsEnum,
   IsInt,
@@ -80,4 +81,8 @@ export class UpdateTenantUserDto {
 
   @IsOptional()
   joiningDate?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  allowRetailerCheckin?: boolean;
 }

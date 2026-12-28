@@ -122,6 +122,9 @@ export class User {
     @Column({ default: false })
     isDeleted: boolean;
 
+    @Column({ default: false })
+    allowRetailerCheckin: boolean;
+
     // ✅ One User = One Role
     @ManyToOne(() => Role, (role) => role.users, {
         nullable: false,

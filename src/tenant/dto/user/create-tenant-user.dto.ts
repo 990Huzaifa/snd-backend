@@ -110,4 +110,8 @@ export class CreateTenantUserDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  allowRetailerCheckin?: boolean;
 }
