@@ -7,9 +7,12 @@ import {
   Put,
   Query,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
 import { TenantJwtAuthGuard } from 'src/auth/tenant-jwt-auth.guard';
 import { TenantPermissionGuard } from 'src/auth/tenant-permission.guard';
@@ -44,6 +47,18 @@ export class RetailerController {
     @TenantCode() tenantCode: string,
   ) {
     return this.retailerService.create(tenantDb, tenantCode, dto, req.user);
+  }
+
+  @Post('import')
+  @RequirePermissions('CREATE_RETAILER')
+  @UseInterceptors(FileInterceptor('file'))
+  importRetailers(
+    @TenantConnection() tenantDb: DataSource,
+    @UploadedFile() file: Express.Multer.File,
+    @Req() req: Request,
+    @TenantCode() tenantCode: string,
+  ) {
+    return this.retailerService.importRetailers(tenantDb, file, req.user, tenantCode);
   }
 
   @Get()
