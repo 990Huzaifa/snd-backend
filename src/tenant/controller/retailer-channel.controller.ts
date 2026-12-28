@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   Post,
+  Put,
   Query,
   Req,
   UploadedFile,
@@ -22,6 +23,7 @@ import { TenantJwtGuard } from 'src/common/guards/tenant-jwt.guard';
 import { TenantCode, TenantConnection } from 'src/common/tenant/tenant-connection.decorator';
 import { RetailerChannelService } from '../service/retailer/retailer-channel.service';
 import { CreateRetailerChannelDto } from '../dto/retailer-channel/create-retailer-channel.dto';
+import { UpdateRetailerChannelDto } from '../dto/retailer-channel/update-retailer-channel.dto';
 
 @Controller('tenant/retailer-channels')
 @UseGuards(
@@ -53,6 +55,17 @@ export class RetailerChannelController {
     @TenantCode() tenantCode: string,
   ) {
     return this.retailerChannelService.importChannels(tenantDb, file, req.user, tenantCode);
+  }
+
+  @Put('update/:id')
+  @RequirePermissions('UPDATE_RETAILER_CHANNEL')
+  edit(
+    @TenantConnection() tenantDb: DataSource,
+    @Param('id') id: string,
+    @Body() dto: UpdateRetailerChannelDto,
+    @Req() req: Request,
+  ) {
+    return this.retailerChannelService.edit(tenantDb, id, dto, req.user);
   }
 
   @Get()

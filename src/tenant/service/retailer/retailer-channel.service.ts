@@ -9,6 +9,7 @@ import * as XLSX from 'xlsx';
 import { Retailer, RetailerChannel } from 'src/tenant-db/entities/retailer.entity';
 import { ActivityLogService } from '../activity-log.service';
 import { CreateRetailerChannelDto } from '../../dto/retailer-channel/create-retailer-channel.dto';
+import { UpdateRetailerChannelDto } from '../../dto/retailer-channel/update-retailer-channel.dto';
 import { NotificationService } from '../notification.service';
 import { TenantJob, TenantJobService } from '../tenant-job.service';
 
@@ -297,6 +298,40 @@ export class RetailerChannelService {
     });
 
     return channel;
+  }
+
+  async edit(tenantDb: DataSource, id: string, dto: UpdateRetailerChannelDto, user: any) {
+    const repo = tenantDb.getRepository(RetailerChannel);
+    const channel = await repo.findOne({ where: { id } });
+
+    if (!channel) {
+      throw new NotFoundException('Retailer channel not found');
+    }
+
+    if (dto.name !== undefined) {
+      const nextName = this.normalize(dto.name);
+      if (!nextName) {
+        throw new BadRequestException('Channel name is required');
+      }
+      if (nextName !== channel.name) {
+        const nameTaken = await repo.findOne({ where: { name: nextName } });
+        if (nameTaken) {
+          throw new ConflictException('Retailer channel with this name already exists');
+        }
+        channel.name = nextName;
+      }
+    }
+
+    const updated = await repo.save(channel);
+
+    await this.activityLogService.recordActivityLog(tenantDb, {
+      actorId: user.userId,
+      action: 'RETAILER_CHANNEL_UPDATED',
+      description: `Retailer channel ${updated.name} updated`,
+      metadata: { retailerChannelId: updated.id },
+    });
+
+    return updated;
   }
 
   async delete(tenantDb: DataSource, id: string, user: any) {
