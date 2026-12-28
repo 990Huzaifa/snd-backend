@@ -138,10 +138,24 @@ export class SaleInvoiceService {
     }
   }
 
+  private toMoney(value: unknown): number {
+    const parsed = Number(value ?? 0);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+  }
+
+  private resolveTradeOffer(provided: number | undefined, pricingOffer: unknown): number {
+    if (provided !== undefined && provided !== null) {
+      return this.toMoney(provided);
+    }
+    return this.toMoney(pricingOffer);
+  }
+
   private async assertItems(
     tenantDb: DataSource,
     items: CreateSaleInvoiceDto['items'],
   ) {
+    const offerByPricingId = new Map<string, number>();
+
     for (const item of items) {
       const flavour = await tenantDb.getRepository(ProductFlavour).findOne({
         where: {
@@ -158,13 +172,14 @@ export class SaleInvoiceService {
 
       const pricing = await tenantDb.getRepository(ProductPricing).findOne({
         where: { id: item.productPricingId, productId: item.productId },
-        select: ['id'],
+        select: ['id', 'offer'],
       });
       if (!pricing) {
         throw new BadRequestException(
           `Product pricing ${item.productPricingId} is not valid for product ${item.productId}`,
         );
       }
+      offerByPricingId.set(pricing.id, this.toMoney(pricing.offer));
 
       if (item.schemeId) {
         const scheme = await tenantDb.getRepository(Scheme).findOne({
@@ -186,6 +201,8 @@ export class SaleInvoiceService {
         }
       }
     }
+
+    return offerByPricingId;
   }
 
   async list(
@@ -333,7 +350,7 @@ export class SaleInvoiceService {
     user: { userId: string },
   ) {
     await this.assertForeignKeys(tenantDb, dto);
-    await this.assertItems(tenantDb, dto.items);
+    const offerByPricingId = await this.assertItems(tenantDb, dto.items);
 
     const saleInvoiceId = await tenantDb.transaction(async (manager) => {
       const invoiceRepo = manager.getRepository(SaleInvoice);
@@ -381,6 +398,10 @@ export class SaleInvoiceService {
             taxAmount: item.taxAmount ?? 0,
             subTotalAmount: item.subTotalAmount,
             totalAmount: item.totalAmount,
+            tradeOffer: this.resolveTradeOffer(
+              item.tradeOffer,
+              offerByPricingId.get(item.productPricingId),
+            ),
           }),
         ),
       );
@@ -594,6 +615,7 @@ export class SaleInvoiceService {
           taxAmount: 0,
           subTotalAmount: orderItem.totalAmount,
           totalAmount: orderItem.totalAmount,
+          tradeOffer: this.toMoney(orderItem.tradeOffer),
         }),
       ),
     );

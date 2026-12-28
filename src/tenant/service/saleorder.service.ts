@@ -117,7 +117,21 @@ export class SaleOrderService {
     }
   }
 
+  private toMoney(value: unknown): number {
+    const parsed = Number(value ?? 0);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+  }
+
+  private resolveTradeOffer(provided: number | undefined, pricingOffer: unknown): number {
+    if (provided !== undefined && provided !== null) {
+      return this.toMoney(provided);
+    }
+    return this.toMoney(pricingOffer);
+  }
+
   private async assertItems(tenantDb: DataSource, items: CreateSaleOrderDto['items']) {
+    const offerByPricingId = new Map<string, number>();
+
     for (const item of items) {
       const flavour = await tenantDb.getRepository(ProductFlavour).findOne({
         where: { id: item.productFlavourId, productId: item.productId },
@@ -131,13 +145,14 @@ export class SaleOrderService {
 
       const pricing = await tenantDb.getRepository(ProductPricing).findOne({
         where: { id: item.productPricingId, productId: item.productId },
-        select: ['id'],
+        select: ['id', 'offer'],
       });
       if (!pricing) {
         throw new BadRequestException(
           `Product pricing ${item.productPricingId} is not valid for product ${item.productId}`,
         );
       }
+      offerByPricingId.set(pricing.id, this.toMoney(pricing.offer));
 
       if (item.schemeId) {
         const scheme = await tenantDb.getRepository(Scheme).findOne({
@@ -155,6 +170,8 @@ export class SaleOrderService {
         if (!schemeSlab) throw new NotFoundException(`Scheme slab ${item.schemeSlabId} not found`);
       }
     }
+
+    return offerByPricingId;
   }
 
   private isExecutionStatus(status: OrderStatus | string | undefined): boolean {
@@ -421,7 +438,7 @@ export class SaleOrderService {
 
   async create(tenantDb: DataSource, dto: CreateSaleOrderDto, user: { userId: string }) {
     await this.assertForeignKeys(tenantDb, dto);
-    await this.assertItems(tenantDb, dto.items);
+    const offerByPricingId = await this.assertItems(tenantDb, dto.items);
 
     const saleOrderId = await tenantDb.transaction(async (manager) => {
       const orderRepo = manager.getRepository(SaleOrder);
@@ -463,6 +480,10 @@ export class SaleOrderService {
             discountPercentage: item.discountPercentage ?? 0,
             discountAmount: item.discountAmount ?? 0,
             totalAmount: item.totalAmount,
+            tradeOffer: this.resolveTradeOffer(
+              item.tradeOffer,
+              offerByPricingId.get(item.productPricingId),
+            ),
           }),
         ),
       );
@@ -520,9 +541,9 @@ export class SaleOrderService {
     }
 
     await this.assertForeignKeys(tenantDb, dto);
-    if (dto.items) {
-      await this.assertItems(tenantDb, dto.items);
-    }
+    const offerByPricingId = dto.items
+      ? await this.assertItems(tenantDb, dto.items)
+      : new Map<string, number>();
 
     await tenantDb.transaction(async (manager) => {
       const orderRepo = manager.getRepository(SaleOrder);
@@ -606,6 +627,10 @@ export class SaleOrderService {
               discountPercentage: item.discountPercentage ?? 0,
               discountAmount: item.discountAmount ?? 0,
               totalAmount: item.totalAmount,
+              tradeOffer: this.resolveTradeOffer(
+                item.tradeOffer,
+                offerByPricingId.get(item.productPricingId),
+              ),
             }),
           ),
         );

@@ -197,6 +197,9 @@ export class SaleInvoiceItem {
     @Column({default: 0})
     totalAmount: number;    
 
+    @Column({ default: 0, type: 'decimal', precision: 10, scale: 2 })
+    tradeOffer: number;
+
     @CreateDateColumn()
     createdAt: Date;
 

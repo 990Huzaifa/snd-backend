@@ -356,7 +356,7 @@ export class TenantUtilityService {
     const productIds = [...new Set(balances.map((balance) => balance.productId))];
     const pricings = await tenantDb.getRepository(ProductPricing).find({
       where: { productId: In(productIds) },
-      select: ['productId', 'uomId', 'tradePrice', 'retailPrice'],
+      select: ['id', 'productId', 'uomId', 'tradePrice', 'retailPrice', 'offer'],
     });
 
     const pricingMap = new Map(
@@ -394,9 +394,11 @@ export class TenantUtilityService {
           : null,
         quantityAvailable: balance.quantityAvailable,
         quantityOnHand: balance.quantityOnHand,
+        productPricingId: pricing?.id,
         purchaseUnitPrice: Number(pricing?.tradePrice ?? 0),
         tradeUnitPrice: Number(pricing?.tradePrice ?? 0),
         retailUnitPrice: Number(pricing?.retailPrice ?? 0),
+        offer: Number(pricing?.offer ?? 0),
       };
     });
 

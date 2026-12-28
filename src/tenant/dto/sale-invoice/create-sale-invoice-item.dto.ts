@@ -63,4 +63,10 @@ export class CreateSaleInvoiceItemDto {
   @IsNumber()
   @Min(0)
   totalAmount: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  tradeOffer?: number;
 }
