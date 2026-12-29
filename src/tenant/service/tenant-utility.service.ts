@@ -319,11 +319,37 @@ export class TenantUtilityService {
 
   async getRetailers(tenantDb: DataSource) {
     const retailers = await tenantDb.getRepository(Retailer).find({
-      select: ['id', 'shopName'],
+      select: {
+        id: true,
+        shopName: true,
+        saleTax: true,
+        taxId: true,
+        tax: {
+          id: true,
+          type: true,
+          value: true,
+        },
+      },
+      relations: { tax: true },
       order: { shopName: 'ASC' },
     });
 
-    return { result: retailers };
+    return {
+      result: retailers.map((retailer) => ({
+        id: retailer.id,
+        shopName: retailer.shopName,
+        saleTax: Boolean(retailer.saleTax),
+        taxId: retailer.taxId ?? null,
+        tax:
+          retailer.saleTax && retailer.tax
+            ? {
+                id: retailer.tax.id,
+                type: retailer.tax.type,
+                value: retailer.tax.value,
+              }
+            : null,
+      })),
+    };
   }
 
   async getStockProductsList(
