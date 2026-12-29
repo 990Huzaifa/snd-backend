@@ -59,31 +59,31 @@ export class SaleInvoice {
     @JoinColumn({ name: 'saleOrderId' })
     saleOrder: SaleOrder | null;
 
-    @Column()
+    @Column({ type: 'decimal', precision: 12, scale: 2 })
     invoiceTotal: number;
 
-    @Column({ default: 0 })
+    @Column({ type: 'decimal', precision: 5, scale: 2, default: 0 })
     taxPercentage: number;
 
-    @Column({ default: 0 })
+    @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
     taxAmount: number;
 
-    @Column({ default: 0 })
+    @Column({ type: 'decimal', precision: 5, scale: 2, default: 0 })
     discountPercentage: number;
 
-    @Column({ default: 0 })
+    @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
     discountAmount: number;
 
-    @Column({ default: 0 })
+    @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
     totalDiscountAmount: number;
 
-    @Column({ default: 0 })
+    @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
     totalTaxAmount: number;
 
-    @Column({ default: 0 })
+    @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
     subTotalAmount: number;
 
-    @Column({ default: 0 })
+    @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
     totalAmount: number;
 
     @Column({nullable: true})
@@ -179,22 +179,22 @@ export class SaleInvoiceItem {
     @Column()
     quantity: number;
 
-    @Column({default: 0})
+    @Column({ type: 'decimal', precision: 5, scale: 2, default: 0 })
     discountPercentage: number;
 
-    @Column({default: 0})
+    @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
     discountAmount: number;
 
-    @Column({default: 0})
-    taxPercentage: number;  
+    @Column({ type: 'decimal', precision: 5, scale: 2, default: 0 })
+    taxPercentage: number;
 
-    @Column({default: 0})
+    @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
     taxAmount: number;
 
-    @Column({default: 0})
-    subTotalAmount: number;    
+    @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
+    subTotalAmount: number;
 
-    @Column({default: 0})
+    @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
     totalAmount: number;    
 
     @Column({ default: 0, type: 'decimal', precision: 10, scale: 2 })
