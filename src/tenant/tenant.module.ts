@@ -52,6 +52,7 @@ import { SaleOrderController } from './controller/saleorder.controller';
 import { SaleVoucherController } from './controller/sale-voucher.controller';
 import { SaleReturnController } from './controller/sale-return.controller';
 import { SaleInvoiceController } from './controller/sale-invoice.controller';
+import { PublicInvoiceController } from './controller/public-invoice.controller';
 import { LoadsheetController } from './controller/loadsheet.controller';
 import { RiderLoadsheetController } from './controller/rider-app/loadsheet.controller';
 import { SalesmanAttendanceController } from './controller/salesman-app/attendance.controller';
@@ -121,6 +122,7 @@ import { SaleOrderService } from './service/saleorder.service';
 import { SaleVoucherService } from './service/sale-voucher.service';
 import { SaleReturnService } from './service/sale-return.service';
 import { SaleInvoiceService } from './service/sale-invoice.service';
+import { PublicInvoiceService } from './service/public-invoice.service';
 import { LoadsheetService } from './service/loadsheet.service';
 import { RiderLoadsheetService } from './service/rider-app/loadsheet.service';
 import { RiderSaleOrderDeliveryService } from './service/rider-app/sale-order-delivery.service';
@@ -216,6 +218,7 @@ import { DashboardService } from './service/dashboard.service';
     SaleVoucherController,
     SaleReturnController,
     SaleInvoiceController,
+    PublicInvoiceController,
     LoadsheetController,
     RiderLoadsheetController,
     SalesmanAttendanceController,
@@ -287,6 +290,7 @@ import { DashboardService } from './service/dashboard.service';
     SaleVoucherService,
     SaleReturnService,
     SaleInvoiceService,
+    PublicInvoiceService,
     LoadsheetService,
     RiderLoadsheetService,
     RiderSaleOrderDeliveryService,
