@@ -106,6 +106,9 @@ export class SaleOrder {
     @Column({ nullable: true })
     deliveredDate: Date;
 
+    @Column({ type: 'timestamp', nullable: true, default: null })
+    dueDate: Date | null;
+
     @CreateDateColumn()
     createdAt: Date;
 

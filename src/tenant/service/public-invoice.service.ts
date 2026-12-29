@@ -193,6 +193,7 @@ export class PublicInvoiceService {
       orderDate: order.orderDate,
       executedDate: order.executedDate,
       deliveredDate: order.deliveredDate,
+      dueDate: order.dueDate,
       orderTotal: order.orderTotal,
       discountAmount: order.discountAmount,
       totalAmount: order.totalAmount,

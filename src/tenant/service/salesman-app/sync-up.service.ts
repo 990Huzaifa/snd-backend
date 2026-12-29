@@ -375,6 +375,7 @@ export class SalesmanSyncUpService {
             saleTax: shop.saleTax ?? false,
             taxId: null,
             creditLimit: DEFAULT_CREDIT_LIMIT,
+            creditDays: shop.creditDays ?? null,
             class: shop.class,
             status,
             createdBy: userId,
@@ -710,6 +711,9 @@ export class SalesmanSyncUpService {
         if (row.shop.saleTax !== undefined) {
             retailer.saleTax = row.shop.saleTax;
             if (!row.shop.saleTax) retailer.taxId = null;
+        }
+        if (row.shop.creditDays !== undefined) {
+            retailer.creditDays = row.shop.creditDays;
         }
         if (row.shop.class !== undefined) retailer.class = row.shop.class;
         if (row.shop.status !== undefined) retailer.status = row.shop.status;

@@ -25,6 +25,7 @@ import { RefType } from 'src/tenant-db/entities/retailer.entity';
 import { RetailerLedgerService } from './retailer/retailer-ledger.service';
 import { ProductSchemeEngineService } from './product/product-scheme-engine.service';
 import { RetailerSchemeEngineService } from './retailer/retailer-scheme-engine.service';
+import { resolveSaleOrderDueDate } from '../utils/sale-order-due-date';
 
 type BulkStatusResult = {
   succeeded: string[];
@@ -115,6 +116,18 @@ export class SaleOrderService {
       });
       if (!slab) throw new NotFoundException('Scheme slab not found');
     }
+  }
+
+  private async resolveDueDate(
+    tenantDb: DataSource | EntityManager,
+    retailerId: string,
+    baseDate: Date,
+  ) {
+    const retailer = await tenantDb.getRepository(Retailer).findOne({
+      where: { id: retailerId },
+      select: ['id', 'creditDays'],
+    });
+    return resolveSaleOrderDueDate(baseDate, retailer?.creditDays ?? null);
   }
 
   private toMoney(value: unknown): number {
@@ -464,6 +477,11 @@ export class SaleOrderService {
           orderDate: new Date(dto.orderDate),
           executedDate: dto.executedDate ? new Date(dto.executedDate) : null,
           deliveredDate: dto.deliveredDate ? new Date(dto.deliveredDate) : null,
+          dueDate: await this.resolveDueDate(
+            manager,
+            dto.retailerId,
+            dto.deliveredDate ? new Date(dto.deliveredDate) : new Date(dto.orderDate),
+          ),
         }),
       );
 
@@ -610,6 +628,13 @@ export class SaleOrderService {
         orderDate: dto.orderDate ? new Date(dto.orderDate) : undefined,
         executedDate: dto.executedDate ? new Date(dto.executedDate) : undefined,
         deliveredDate: dto.deliveredDate ? new Date(dto.deliveredDate) : undefined,
+        dueDate: await this.resolveDueDate(
+          manager,
+          dto.retailerId ?? existing.retailerId,
+          dto.deliveredDate
+            ? new Date(dto.deliveredDate)
+            : existing.deliveredDate ?? (dto.orderDate ? new Date(dto.orderDate) : existing.orderDate),
+        ),
       });
 
       if (dto.items) {
@@ -781,6 +806,15 @@ export class SaleOrderService {
       }
 
       currentOrder.orderStatus = status;
+      if (status === OrderStatus.DELIVERED) {
+        const deliveredDate = currentOrder.deliveredDate ?? new Date();
+        currentOrder.deliveredDate = deliveredDate;
+        currentOrder.dueDate = await this.resolveDueDate(
+          manager,
+          currentOrder.retailerId,
+          deliveredDate,
+        );
+      }
       await orderRepo.save(currentOrder);
 
       if (this.isExecutionStatus(status) && !wasExecutionStatus) {

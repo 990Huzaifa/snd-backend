@@ -1,8 +1,10 @@
+import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -78,6 +80,14 @@ export class CreateRetailerDto {
 
   @IsString()
   creditLimit: string;
+
+  @IsOptional()
+  @Transform(({ value }) => (value === '' || value === undefined ? null : value))
+  @ValidateIf((_, value) => value !== null)
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  creditDays?: number | null;
 
   @IsEnum(RetailerClass)
   class: RetailerClass;

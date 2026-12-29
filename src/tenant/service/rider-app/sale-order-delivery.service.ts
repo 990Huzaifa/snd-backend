@@ -5,7 +5,9 @@ import {
 } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { OrderStatus, SaleOrder } from 'src/tenant-db/entities/saleorder.entity';
+import { Retailer } from 'src/tenant-db/entities/retailer.entity';
 import { SaleInvoiceService } from '../sale-invoice.service';
+import { resolveSaleOrderDueDate } from '../../utils/sale-order-due-date';
 
 @Injectable()
 export class RiderSaleOrderDeliveryService {
@@ -58,6 +60,14 @@ export class RiderSaleOrderDeliveryService {
 
     order.orderStatus = OrderStatus.DELIVERED;
     order.deliveredDate = input.deliveredDate;
+    const retailer = await manager.getRepository(Retailer).findOne({
+      where: { id: order.retailerId },
+      select: ['id', 'creditDays'],
+    });
+    order.dueDate = resolveSaleOrderDueDate(
+      input.deliveredDate,
+      retailer?.creditDays ?? null,
+    );
     await orderRepo.save(order);
 
     const invoice = await this.saleInvoiceService.createFromSaleOrder(

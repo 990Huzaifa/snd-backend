@@ -241,6 +241,7 @@ export class RetailerService {
         saleTax,
         taxId,
         creditLimit: this.normalize(dto.creditLimit),
+        creditDays: dto.creditDays ?? null,
         class: dto.class,
         status,
         createdBy: user.userId,
@@ -529,6 +530,9 @@ export class RetailerService {
       if (dto.creditLimit !== undefined) {
         retailer.creditLimit = this.normalize(dto.creditLimit);
       }
+      if (dto.creditDays !== undefined) {
+        retailer.creditDays = dto.creditDays;
+      }
       if (dto.class !== undefined) retailer.class = dto.class;
       if (dto.status !== undefined) retailer.status = dto.status;
 
@@ -809,6 +813,7 @@ export class RetailerService {
             saleTax: false,
             taxId: null,
             creditLimit: '0',
+            creditDays: null,
             class: RetailerClass.A,
             status: Status.ACTIVE,
             createdBy: user.userId,

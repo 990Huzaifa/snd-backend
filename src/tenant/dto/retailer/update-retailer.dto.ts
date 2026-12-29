@@ -1,11 +1,14 @@
+import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
+  Min,
   ValidateIf,
 } from 'class-validator';
 import { RetailerClass, Status } from 'src/tenant-db/entities/retailer.entity';
@@ -84,6 +87,14 @@ export class UpdateRetailerDto {
   @IsOptional()
   @IsString()
   creditLimit?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => (value === '' || value === undefined ? null : value))
+  @ValidateIf((_, value) => value !== null)
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  creditDays?: number | null;
 
   @IsOptional()
   @IsEnum(RetailerClass)

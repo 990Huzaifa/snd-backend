@@ -4,9 +4,12 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
+  Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { RetailerClass, Status } from 'src/tenant-db/entities/retailer.entity';
@@ -69,6 +72,14 @@ export class UpdateRetailerShopDto {
   @IsOptional()
   @IsBoolean()
   saleTax?: boolean;
+
+  @IsOptional()
+  @Transform(({ value }) => (value === '' || value === undefined ? null : value))
+  @ValidateIf((_, value) => value !== null)
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  creditDays?: number | null;
 
   @IsOptional()
   @IsEnum(RetailerClass)

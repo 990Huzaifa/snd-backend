@@ -126,6 +126,9 @@ export class Retailer {
     @Column()
     creditLimit: string;
 
+    @Column({ type: 'int', nullable: true, default: null })
+    creditDays: number | null;
+
     @Column({ type: 'enum', enum: RetailerClass })
     class: RetailerClass;
 
