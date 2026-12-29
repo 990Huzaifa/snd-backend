@@ -85,6 +85,11 @@ export class TenantUtilityController {
         return this.utilityService.getRetailerChannels(tenantDb);
     }
 
+    @Get('taxes')
+    async getTaxes(@TenantConnection() tenantDb: DataSource,) {
+        return this.utilityService.getTaxes(tenantDb);
+    }
+
     @Get('product-list')
     async getProductList(@TenantConnection() tenantDb: DataSource,) {
         return this.utilityService.getProductList(tenantDb);

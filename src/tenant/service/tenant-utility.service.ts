@@ -17,6 +17,7 @@ import {
 } from 'src/tenant-db/entities/product.entity';
 import { StockBalance } from 'src/tenant-db/entities/stock.entity';
 import { Retailer, RetailerCategory, RetailerChannel } from 'src/tenant-db/entities/retailer.entity';
+import { Tax } from 'src/tenant-db/entities/tax.entity';
 import { Route } from 'src/tenant-db/entities/route.entity';
 import { User, UserType } from 'src/tenant-db/entities/user.entity';
 import { PJP, PJPStatus } from 'src/tenant-db/entities/pjp.entity';
@@ -219,6 +220,15 @@ export class TenantUtilityService {
     });
 
     return { result: retailerCategories };
+  }
+
+  async getTaxes(tenantDb: DataSource) {
+    const taxes = await tenantDb.getRepository(Tax).find({
+      select: ['id', 'type', 'value'],
+      order: { type: 'ASC', value: 'ASC' },
+    });
+
+    return { result: taxes };
   }
 
   async getRetailerChannels(tenantDb: DataSource) {
