@@ -25,4 +25,9 @@ export class UpdateBusinessSettingDto {
   @IsString()
   @MaxLength(500)
   address?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  ntn?: string | null;
 }

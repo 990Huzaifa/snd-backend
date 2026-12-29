@@ -26,6 +26,9 @@ export class BusinessSetting {
   @Column({ type: 'text', nullable: true })
   address: string | null;
 
+  @Column({ type: 'varchar', nullable: true, default: null })
+  ntn: string | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

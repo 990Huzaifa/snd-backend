@@ -10,6 +10,7 @@ const EMPTY_SETTINGS: Partial<BusinessSetting> = {
   contactPhone: null,
   customerSupportNumber: null,
   address: null,
+  ntn: null,
 };
 
 @Injectable()
@@ -50,6 +51,9 @@ export class BusinessSettingService {
     }
     if (dto.address !== undefined) {
       settings.address = dto.address.trim() || null;
+    }
+    if (dto.ntn !== undefined) {
+      settings.ntn = dto.ntn?.trim() || null;
     }
 
     const saved = await tenantDb.getRepository(BusinessSetting).save(settings);
