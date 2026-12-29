@@ -373,6 +373,7 @@ export class SalesmanSyncUpService {
             maxRadius: DEFAULT_MAX_RADIUS,
             locationLock: shop.locationLock ?? true,
             saleTax: shop.saleTax ?? false,
+            taxId: null,
             creditLimit: DEFAULT_CREDIT_LIMIT,
             class: shop.class,
             status,
@@ -706,7 +707,10 @@ export class SalesmanSyncUpService {
         if (row.shop.latitude !== undefined) retailer.latitude = this.normalize(row.shop.latitude);
         if (row.shop.longitude !== undefined) retailer.longitude = this.normalize(row.shop.longitude);
         if (row.shop.locationLock !== undefined) retailer.locationLock = row.shop.locationLock;
-        if (row.shop.saleTax !== undefined) retailer.saleTax = row.shop.saleTax;
+        if (row.shop.saleTax !== undefined) {
+            retailer.saleTax = row.shop.saleTax;
+            if (!row.shop.saleTax) retailer.taxId = null;
+        }
         if (row.shop.class !== undefined) retailer.class = row.shop.class;
         if (row.shop.status !== undefined) retailer.status = row.shop.status;
 

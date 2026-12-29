@@ -6,6 +6,7 @@ import { SaleOrder } from "./saleorder.entity";
 import { SaleVoucher } from "./sale-voucher.entity";
 import { SaleReturn } from "./sale-return.entity";
 import { Product, ProductFlavour, Uom } from "./product.entity";
+import { Tax } from "./tax.entity";
 
 @Entity('retailer_categories')
 export class RetailerCategory {
@@ -114,6 +115,13 @@ export class Retailer {
 
     @Column({ default: false })
     saleTax: boolean;
+
+    @Column({ type: 'uuid', nullable: true, default: null })
+    taxId: string | null;
+
+    @ManyToOne(() => Tax, { onDelete: 'SET NULL', nullable: true })
+    @JoinColumn({ name: 'taxId' })
+    tax: Tax | null;
 
     @Column()
     creditLimit: string;

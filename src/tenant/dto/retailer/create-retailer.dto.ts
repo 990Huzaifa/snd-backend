@@ -8,6 +8,7 @@ import {
   IsString,
   IsUUID,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { RetailerClass, Status } from 'src/tenant-db/entities/retailer.entity';
 
@@ -69,6 +70,11 @@ export class CreateRetailerDto {
   @IsOptional()
   @IsBoolean()
   saleTax?: boolean;
+
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== '')
+  @IsUUID()
+  taxId?: string | null;
 
   @IsString()
   creditLimit: string;

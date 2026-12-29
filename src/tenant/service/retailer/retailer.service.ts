@@ -17,6 +17,7 @@ import {
   RetailerLedger,
 } from 'src/tenant-db/entities/retailer.entity';
 import { Route } from 'src/tenant-db/entities/route.entity';
+import { Tax } from 'src/tenant-db/entities/tax.entity';
 import { User } from 'src/tenant-db/entities/user.entity';
 import { ActivityLogService } from '../activity-log.service';
 import { CreateRetailerDto } from '../../dto/retailer/create-retailer.dto';
@@ -128,6 +129,30 @@ export class RetailerService {
     return { page: p, limit: l };
   }
 
+  private async resolveRetailerTaxId(
+    tenantDb: DataSource | EntityManager,
+    saleTax: boolean,
+    taxId?: string | null,
+  ): Promise<string | null> {
+    if (!saleTax) {
+      return null;
+    }
+
+    const normalized = typeof taxId === 'string' ? taxId.trim() : '';
+    if (!normalized) {
+      return null;
+    }
+
+    const tax = await tenantDb.getRepository(Tax).findOne({
+      where: { id: normalized },
+    });
+    if (!tax) {
+      throw new NotFoundException('Tax not found');
+    }
+
+    return tax.id;
+  }
+
   private async ensureUser(tenantDb: DataSource, userId: string, label: string) {
     const exists = await tenantDb.getRepository(User).findOne({
       where: { id: userId },
@@ -177,6 +202,9 @@ export class RetailerService {
         )
       : [];
 
+    const saleTax = dto.saleTax ?? false;
+    const taxId = await this.resolveRetailerTaxId(tenantDb, saleTax, dto.taxId);
+
     const created = await tenantDb.transaction(async (manager) => {
       const retailerRepo = manager.getRepository(Retailer);
       const assetRepo = manager.getRepository(Asset);
@@ -210,7 +238,8 @@ export class RetailerService {
         longitude: this.normalize(dto.longitude),
         maxRadius: this.normalize(dto.maxRadius),
         locationLock: dto.locationLock ?? true,
-        saleTax: dto.saleTax ?? false,
+        saleTax,
+        taxId,
         creditLimit: this.normalize(dto.creditLimit),
         class: dto.class,
         status,
@@ -279,7 +308,8 @@ export class RetailerService {
       .createQueryBuilder('retailer')
       .leftJoinAndSelect('retailer.retailerCategory', 'retailerCategory')
       .leftJoinAndSelect('retailer.retailerChannel', 'retailerChannel')
-      .leftJoinAndSelect('retailer.route', 'route');
+      .leftJoinAndSelect('retailer.route', 'route')
+      .leftJoinAndSelect('retailer.tax', 'tax');
 
     const normalizedSearch = (search ?? '').trim();
     if (normalizedSearch) {
@@ -358,6 +388,7 @@ export class RetailerService {
         'approvedByUser',
         'retailerCategory',
         'retailerChannel',
+        'tax',
         'retailerLedgers',
         'route',
         'route.area',
@@ -489,6 +520,12 @@ export class RetailerService {
       if (dto.maxRadius !== undefined) retailer.maxRadius = this.normalize(dto.maxRadius);
       if (dto.locationLock !== undefined) retailer.locationLock = dto.locationLock;
       if (dto.saleTax !== undefined) retailer.saleTax = dto.saleTax;
+      const nextSaleTax = dto.saleTax !== undefined ? dto.saleTax : retailer.saleTax;
+      if (!nextSaleTax) {
+        retailer.taxId = null;
+      } else if (dto.taxId !== undefined) {
+        retailer.taxId = await this.resolveRetailerTaxId(tenantDb, true, dto.taxId);
+      }
       if (dto.creditLimit !== undefined) {
         retailer.creditLimit = this.normalize(dto.creditLimit);
       }
@@ -770,6 +807,7 @@ export class RetailerService {
             maxRadius: RETAILER_IMPORT_DEFAULT_RADIUS,
             locationLock: false,
             saleTax: false,
+            taxId: null,
             creditLimit: '0',
             class: RetailerClass.A,
             status: Status.ACTIVE,

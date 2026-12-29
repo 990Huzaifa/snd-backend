@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  ValidateIf,
 } from 'class-validator';
 import { RetailerClass, Status } from 'src/tenant-db/entities/retailer.entity';
 
@@ -74,6 +75,11 @@ export class UpdateRetailerDto {
   @IsOptional()
   @IsBoolean()
   saleTax?: boolean;
+
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== '')
+  @IsUUID()
+  taxId?: string | null;
 
   @IsOptional()
   @IsString()
