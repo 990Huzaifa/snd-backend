@@ -196,6 +196,7 @@ export class PublicInvoiceService {
       orderTotal: order.orderTotal,
       discountAmount: order.discountAmount,
       totalAmount: order.totalAmount,
+      taxPercentage: order.taxPercentage,
       taxAmount: order.taxAmount,
       schemeId: order.schemeId,
       schemeSlabId: order.schemeSlabId,
