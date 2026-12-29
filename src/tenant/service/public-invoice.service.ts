@@ -11,6 +11,7 @@ import { BusinessSetting } from 'src/tenant-db/entities/business-setting.entity'
 import { RefType, RetailerLedger } from 'src/tenant-db/entities/retailer.entity';
 import { AssetService } from './asset.service';
 import { MasterTenantDataService } from './master-tenant-data.service';
+import { buildPublicInvoicePdf } from '../utils/public-invoice-pdf';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -35,7 +36,7 @@ export class PublicInvoiceService {
 
     const tenant = await this.tenantRepo.findOne({
       where: { code },
-      select: ['id', 'code', 'isActive', 'status'],
+      select: ['id', 'code', 'name', 'isActive', 'status'],
     });
 
     if (!tenant || !tenant.isActive || tenant.status !== TenantStatus.PROVISIONED) {
@@ -75,12 +76,30 @@ export class PublicInvoiceService {
 
     return {
       tenantCode: tenant.code,
+      tenantName: tenant.name,
       currency: settings?.currency || 'PKR',
       timezone: settings?.timezone || 'UTC',
       business,
       balances,
       order: this.sanitizeOrder(order),
     };
+  }
+
+  async getInvoicePdf(tenantCode: string, orderId: string) {
+    const invoice = await this.getInvoice(tenantCode, orderId);
+    const domain = (process.env.DOMAIN || 'salesvince.com').replace(/^https?:\/\//, '');
+    const origin =
+      process.env.PUBLIC_APP_URL?.replace(/\/$/, '') ||
+      (invoice.tenantName ? `https://${invoice.tenantName}.${domain}` : '');
+    const publicUrl = origin
+      ? `${origin}/invoice/view/${encodeURIComponent(invoice.tenantCode)}/${encodeURIComponent(invoice.order.id)}`
+      : '';
+    const buffer = await buildPublicInvoicePdf({
+      ...invoice,
+      publicUrl,
+    });
+    const fileName = `${invoice.order.orderNumber || 'invoice'}.pdf`;
+    return { buffer, fileName };
   }
 
   private async getBusiness(tenantDb: DataSource) {
