@@ -317,9 +317,15 @@ export async function buildPublicInvoicePdf(payload: PdfInvoicePayload) {
 
   y += 62;
   doc.fillColor('#374151').font('Helvetica-Bold').fontSize(9).text('Disclaimer: Please do not pay any amount without invoice', left, y);
-  y += 18;
+  y += 36;
+  const signWidth = 160;
+  const signX = right - signWidth;
+  doc.moveTo(signX, y).lineTo(right, y).strokeColor('#1f2937').lineWidth(1).stroke();
+  doc.fillColor('#374151').font('Helvetica-Bold').fontSize(9).text('Retailer Signature', signX, y + 6, { width: signWidth, align: 'center' });
+  y += 28;
   doc.fillColor('#6b7280').font('Helvetica').fontSize(9).text('Page 1/1', left, y);
-  doc.text('Powered by salesvince.com', left, y, { width, align: 'center' });
+  y += 14;
+  doc.text('Powered by salesvince.com', left, y);
 
   doc.end();
   return done;
