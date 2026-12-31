@@ -53,6 +53,7 @@ const RETAILER_RELATIONS = [
   'approvedByUser',
   'retailerCategory',
   'retailerChannel',
+  'tax',
   'route',
   'route.area',
   'route.area.region',
@@ -209,6 +210,16 @@ export class SalesmanSyncDownService {
 
     const result = retailers.map((retailer) => ({
       ...retailer,
+      saleTax: Boolean(retailer.saleTax),
+      taxId: retailer.taxId ?? null,
+      tax:
+        retailer.saleTax && retailer.tax
+          ? {
+              id: retailer.tax.id,
+              type: retailer.tax.type,
+              value: retailer.tax.value,
+            }
+          : null,
       currentBalance: balanceByRetailerId.get(retailer.id) ?? 0,
     }));
 
